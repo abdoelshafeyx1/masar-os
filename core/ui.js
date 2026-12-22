@@ -1,4 +1,5 @@
 // UI helpers: بناء DOM آمن (بدون innerHTML) + Drawer + Command Palette + Undo Toast
+import { PROJECT_COLORS, PROJECT_EMOJIS } from './domain.js';
 const SVGNS = 'http://www.w3.org/2000/svg';
 
 const ICONS = {
@@ -45,6 +46,7 @@ const ICONS = {
   down: 'M12 5v14|M19 12l-7 7-7-7',
   eye: 'M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z|M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z',
   target: 'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20z|M12 18a6 6 0 1 0 0-12 6 6 0 0 0 0 12z|M12 14a2 2 0 1 0 0-4 2 2 0 0 0 0 4z',
+  flame: 'M12 22a7 7 0 0 0 7-7c0-4-3-6-4-9-2 1-3 3-3 5-2-1-3-3-3-5-3 2-4 6-4 9a7 7 0 0 0 7 7z',
   calc: 'M6 2h12a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2z|M8 6h8|M8 11h.01|M12 11h.01|M16 11h.01|M8 15h.01|M12 15h.01|M16 15h.01',
 };
 
@@ -263,4 +265,18 @@ export function fileToDataURL(file, max = 420) {
     img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('تعذّر قراءة الصورة')); };
     img.src = url;
   });
+}
+
+/* منتقي اللون والأيقونة (يُستخدم في العادات والأهداف) */
+export function lookPicker(color = 'teal', emoji = '🎯') {
+  const state = { color, emoji };
+  const colors = h('div', { class: 'chips', role: 'group', 'aria-label': 'اللون' });
+  const emojis = h('div', { class: 'chips', role: 'group', 'aria-label': 'الأيقونة' });
+  const paint = () => {
+    clear(colors); clear(emojis);
+    PROJECT_COLORS.forEach((c) => colors.appendChild(h('button', { class: 'swatch', type: 'button', 'aria-label': c, 'aria-pressed': String(state.color === c), style: { '--pc': `var(--c-${c})` }, onClick: () => { state.color = c; paint(); } })));
+    PROJECT_EMOJIS.concat(['🔥', '💧', '🧘', '💰']).forEach((em) => emojis.appendChild(h('button', { class: 'chip emoji', type: 'button', 'aria-pressed': String(state.emoji === em), onClick: () => { state.emoji = em; paint(); } }, em)));
+  };
+  paint();
+  return { el: h('div', { class: 'stack-sm' }, h('span', { class: 'field-label' }, 'اللون والأيقونة'), colors, emojis), get: () => ({ color: state.color, emoji: state.emoji }), set: (c, e) => { if (c) state.color = c; if (e) state.emoji = e; paint(); } };
 }

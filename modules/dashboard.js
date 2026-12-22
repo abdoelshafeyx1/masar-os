@@ -4,9 +4,12 @@ import { state, save, savePrefs, activeProject, find } from '../core/state.js';
 import { setTaskDone, openToday } from '../core/taskops.js';
 import { greeting, fmtDate, num, progress, stepsLeftText, startOfDay, addDays, isToday, relDay, colorOf, money, docTotals, isOverdue, DAY } from '../core/domain.js';
 import { go } from '../core/router.js';
+import { toggleDay, streak, isDone, scheduled } from '../core/habitops.js';
+import { goalProgress } from '../core/goalops.js';
 
 const ALL = {
   focus: 'أين توقفت؟', today: 'أولويات اليوم', week: 'الأسبوع القادم', upcoming: 'متأخر وقريب',
+  habits: 'عادات اليوم', goals: 'الأهداف',
   projects: 'المشاريع', stats: 'إحصاءات', finance: 'الرادار المالي (العمل الحر)',
 };
 const cfg = () => {
@@ -105,7 +108,28 @@ function wFinance() {
     late ? h('span', { class: 'badge warn' }, `${num(late)} فاتورة متأخرة`) : null) : h('p', { class: 'muted' }, 'مفيش فواتير مستنّية دفع.'), link('المالية', '#/finance'));
 }
 
-const RENDER = { focus: wFocus, today: wToday, week: wWeek, upcoming: wUpcoming, projects: wProjects, stats: wStats, finance: wFinance };
+function wHabits() {
+  const t = startOfDay();
+  const due = state.habits.filter((x) => !x.archived && scheduled(x, t));
+  const done = due.filter((x) => isDone(x, t)).length;
+  return widget('عادات اليوم', 'flame', due.length ? h('div', null, due.slice(0, 6).map((x) => h('div', { class: 'task-row' + (isDone(x, t) ? ' done' : ''), style: { '--pc': colorOf(x) } },
+    h('button', { class: 'check', type: 'button', 'aria-pressed': String(isDone(x, t)), 'aria-label': `تم ${x.name}`, onClick: () => toggleDay(x, t) }, icon('check', 16)),
+    h('span', { class: 'task-text' }, `${x.emoji || '🎯'} ${x.name}`),
+    streak(x) ? h('span', { class: 'streak' }, icon('flame', 14), num(streak(x))) : null)))
+    : emptyState('مفيش عادات', 'ابدأ بعادة صغيرة.', link('عادة جديدة', '#/habits'), 'flame'),
+  due.length ? h('span', { class: 'badge' }, `${num(done)} / ${num(due.length)}`) : link('العادات', '#/habits'));
+}
+
+function wGoals() {
+  const list = state.goals.filter((g) => g.status !== 'done').slice(0, 3);
+  return widget('الأهداف', 'target', list.length ? h('div', { class: 'stack-sm' }, list.map((g) => h('a', { class: 'goal-mini', href: '#/goals', style: { '--pc': colorOf(g) } },
+    h('div', { class: 'row between', style: { flexWrap: 'nowrap' } }, h('span', null, `${g.emoji || '🎯'} ${g.title}`), h('span', { class: 'num small' }, `${num(Math.round(goalProgress(g) * 100))}%`)),
+    h('div', { class: 'progress goal-bar' }, h('i', { style: { width: Math.round(goalProgress(g) * 100) + '%' } })))))
+    : emptyState('مفيش أهداف', 'حدد هدف للربع.', link('هدف جديد', '#/goals'), 'target'),
+  link('الكل', '#/goals'));
+}
+
+const RENDER = { habits: wHabits, goals: wGoals, focus: wFocus, today: wToday, week: wWeek, upcoming: wUpcoming, projects: wProjects, stats: wStats, finance: wFinance };
 
 /* ---------- تخصيص ---------- */
 function customize() {

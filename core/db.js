@@ -1,13 +1,14 @@
 // IndexedDB wrapper — محلي بالكامل، مع migrations بإصدار schema وتصدير/استيراد JSON
-export const SCHEMA = 1;
+export const SCHEMA = 2;
 export const DB_NAME = 'masar-os';
-export const STORES = ['settings', 'projects', 'tasks', 'inbox', 'sessions', 'clients', 'invoices'];
+export const STORES = ['settings', 'projects', 'tasks', 'inbox', 'sessions', 'clients', 'invoices', 'habits', 'goals'];
+const V1_STORES = ['settings', 'projects', 'tasks', 'inbox', 'sessions', 'clients', 'invoices'];
+const ensure = (db, name) => { if (!db.objectStoreNames.contains(name)) db.createObjectStore(name, { keyPath: 'id' }); };
 
 // لإضافة تغيير مستقبلاً: زوّد SCHEMA وأضف دالة هنا بنفس رقم الإصدار الجديد
 const MIGRATIONS = {
-  1(db) {
-    STORES.forEach((s) => db.createObjectStore(s, { keyPath: 'id' }));
-  },
+  1(db) { V1_STORES.forEach((s) => ensure(db, s)); },
+  2(db) { ['habits', 'goals'].forEach((s) => ensure(db, s)); },       // v1.2: العادات والأهداف
 };
 
 let dbp = null;
@@ -23,9 +24,14 @@ function open() {
     req.onupgradeneeded = (e) => {
       for (let v = e.oldVersion + 1; v <= e.newVersion; v++) MIGRATIONS[v]?.(req.result, req.transaction);
     };
-    req.onsuccess = () => resolve(req.result);
+    req.onsuccess = () => {
+      const db = req.result;
+      db.onversionchange = () => { db.close(); dbp = null; window.dispatchEvent?.(new Event('masar-db-outdated')); };
+      resolve(db);
+    };
     req.onerror = () => reject(req.error);
-    req.onblocked = () => reject(new Error('IndexedDB blocked'));
+    // تبويب آخر مفتوح بنسخة أقدم يعطّل الترقية مؤقتاً: لا نرفض (حتى لا نعمل بذاكرة فارغة)، بل ننتظر ونُبلغ المستخدم
+    req.onblocked = () => { console.warn('[masar] الترقية بانتظار إغلاق تبويبات أخرى'); window.dispatchEvent?.(new Event('masar-db-blocked')); };
   }).catch((err) => {
     memory = true; // وضع احتياطي: يعمل لكن لا يحفظ بعد إغلاق الصفحة
     console.warn('[masar] IndexedDB غير متاح — التخزين مؤقت فقط', err);

@@ -65,6 +65,9 @@ function commands(q) {
     ...navItems().map(([k, r]) => ({ label: `اذهب إلى ${r.title}`, icon: r.icon, hint: 'تنقل', run: () => router.go(k) })),
     { label: 'ابدأ تركيز دقيقتين', icon: 'timer', hint: 'إجراء', run: () => import('../modules/focus.js').then((m) => m.startFocus({ projectId: state.projects.find((p) => p.status === 'active')?.id, minutes: 2 })) },
     { label: 'مشروع جديد', icon: 'folder', hint: 'إجراء', run: () => import('../modules/projects.js').then((m) => m.newProjectDrawer()) },
+    { label: 'عادة جديدة', icon: 'flame', hint: 'إجراء', run: () => import('../modules/habits.js').then((m) => m.habitDrawer()) },
+    { label: 'هدف جديد', icon: 'target', hint: 'إجراء', run: () => import('../modules/goals.js').then((m) => m.goalDrawer()) },
+    { label: 'مهمة جديدة (كاملة)', icon: 'columns', hint: 'إجراء', run: () => import('../modules/tasks.js').then((m) => m.taskDrawer()) },
     { label: 'تفريغ فكرة في الصندوق', icon: 'inbox', hint: 'إجراء', run: () => router.go('inbox') },
     { label: 'تبديل الوضع الليلي', icon: 'moon', hint: 'إجراء', run: toggleTheme },
     { label: 'تصدير نسخة احتياطية', icon: 'download', hint: 'إجراء', run: () => import('../modules/settings.js').then((m) => m.backupNow()) },
@@ -123,7 +126,14 @@ function backupNag() {
   });
 }
 
+function dbBanner() {
+  let dismiss;
+  addEventListener('masar-db-blocked', () => { dismiss?.(); dismiss = toast('في تبويب تاني مفتوح لمسار بنسخة قديمة. اقفله وسيكمل التحديث تلقائياً.', { ms: 600000 }); });
+  addEventListener('masar-db-outdated', () => toast('اتحدّث مسار في تبويب آخر. حدّث الصفحة لتكمل.', { ms: 600000, action: { label: 'تحديث', icon: 'undo', fn: () => location.reload() } }));
+}
+
 async function boot() {
+  dbBanner();
   if (router.isPortal()) {
     applyTheme();
     addEventListener('hashchange', () => location.reload());

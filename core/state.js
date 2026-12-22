@@ -2,8 +2,8 @@
 import * as db from './db.js';
 import { DAY } from './domain.js';
 
-const LISTS = ['projects', 'tasks', 'inbox', 'sessions', 'clients', 'invoices'];
-export const state = { ready: false, prefs: null, projects: [], tasks: [], inbox: [], sessions: [], clients: [], invoices: [] };
+const LISTS = ['projects', 'tasks', 'inbox', 'sessions', 'clients', 'invoices', 'habits', 'goals'];
+export const state = { ready: false, prefs: null, projects: [], tasks: [], inbox: [], sessions: [], clients: [], invoices: [], habits: [], goals: [] };
 
 const subs = new Set();
 export const subscribe = (fn) => { subs.add(fn); return () => subs.delete(fn); };
@@ -15,7 +15,7 @@ export const DEFAULT_PREFS = {
   createdAt: 0, lastBackup: 0, backupNagAt: 0, seq: {}, rates: {},
   brownOn: true, brownVol: 0.5,
   views: { tasks: { view: 'board', status: 'all', project: '', priority: '', tag: '', sort: 'due', dir: 1 } },
-  dashboard: { order: ['focus', 'today', 'upcoming', 'week', 'projects', 'finance', 'stats'], hidden: [] },
+  dashboard: { order: ['focus', 'today', 'habits', 'goals', 'upcoming', 'week', 'projects', 'finance', 'stats'], hidden: [] },
   templates: [],
   identity: { studio: '', phone: '', email: '', payLink: '', currency: 'EGP', payments: [], logo: '', signature: '' },
 };
@@ -137,6 +137,11 @@ async function seedDemo() {
     tk({ text: 'درس useState', projectId: p2.id, due: day(2), priority: 'low', tags: ['تعلّم'] }),
     tk({ text: 'تصور فكرة الوضع الليلي', status: 'doing', projectId: p1.id }),
   );
+  const ymd = (n) => { const d = new Date(now - n * DAY); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+  const hab = (name, emoji, color, pct, extra = {}) => mk({ name, emoji, color, days: [], archived: false, createdAt: now - 40 * DAY, log: Array.from({ length: 40 }, (_, i) => i).filter((i) => (i * 7 + name.length) % 10 < pct * 10 || i < 3).map(ymd).sort(), ...extra });
+  state.habits.push(hab('قراءة 20 دقيقة', '📖', 'violet', 0.7), hab('حركة أو رياضة', '🏃', 'rose', 0.5), hab('مراجعة اليوم قبل النوم', '📝', 'teal', 0.85));
+  state.goals.push(mk({ title: 'إطلاق أول مشروع عمل حر', emoji: '🚀', color: 'teal', period: 'quarter', status: 'active', start: now - 30 * DAY, due: now + 60 * DAY,
+    krs: [{ id: uid(), type: 'project', text: p1.name, refId: p1.id, target: 100, current: 0, unit: '' }, { id: uid(), type: 'manual', text: 'عملاء جدد', target: 5, current: 2, unit: 'عميل' }, { id: uid(), type: 'habit', text: 'قراءة 20 دقيقة', refId: state.habits[0].id, target: 40, current: 0, unit: '' }] }));
   state.inbox.push(
     mk({ text: 'فكرة: إضافة وضع ليلي للموقع' }),
     mk({ text: 'أسأل المحاسب عن ضريبة العمل الحر' }),
