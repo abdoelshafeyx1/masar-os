@@ -1,0 +1,149 @@
+// نقطة الدخول: يبني الغلاف (Sidebar + Bottom Nav) ويشغّل الـ Router
+import { init, state, savePrefs, subscribe } from './state.js';
+import { h, icon, clear, openPalette, toast, openDrawer } from './ui.js';
+import * as router from './router.js';
+import { renderPortal } from './portal.js';
+import { DAY } from './domain.js';
+
+const root = document.getElementById('masar-root') || document.body;
+const PRIMARY = ['today', 'projects', 'inbox', 'focus'];
+let navEl, bottomEl, view;
+
+function applyTheme(theme) {
+  const t = theme || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+  document.documentElement.dataset.theme = t;
+  try { localStorage.setItem('masar-theme', t); } catch { /* التخزين غير متاح */ }
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', t === 'dark' ? '#0F191A' : '#F5F1EA');
+}
+const toggleTheme = () => savePrefs({ theme: state.prefs.theme === 'dark' ? 'light' : 'dark' });
+
+const navItems = () => Object.entries(router.ROUTES).filter(([k]) => router.enabled(k));
+
+function renderNav() {
+  const cur = router.current();
+  const link = (k, r, cls) => h('a', { href: `#/${k}`, 'aria-current': k === cur ? 'page' : null, class: cls },
+    icon(r.icon, 20), h('span', null, r.title),
+    k === 'inbox' && state.inbox.length ? h('span', { class: 'nav-badge', 'aria-label': `${state.inbox.length} عنصر` }, String(state.inbox.length)) : null);
+
+  clear(navEl);
+  navItems().forEach(([k, r], i, a) => {
+    if (k === 'clients' && a[i - 1]?.[0] !== 'clients') navEl.appendChild(h('div', { class: 'nav-sep', role: 'separator' }));
+    if (k === 'settings') navEl.appendChild(h('div', { class: 'nav-sep', role: 'separator' }));
+    navEl.appendChild(link(k, r));
+  });
+
+  clear(bottomEl);
+  const items = navItems();
+  items.filter(([k]) => PRIMARY.includes(k)).forEach(([k, r]) => bottomEl.appendChild(
+    h('a', { href: `#/${k}`, 'aria-current': k === cur ? 'page' : null, 'aria-label': r.title }, icon(r.icon, 22), h('span', null, r.title.replace('صندوق ', '')))));
+  bottomEl.appendChild(h('button', { type: 'button', onClick: openMore, 'aria-label': 'المزيد' }, icon('menu', 22), h('span', null, 'المزيد')));
+}
+
+function openMore() {
+  openDrawer({
+    title: 'المزيد',
+    build: (ctx) => h('div', { class: 'stack' },
+      h('nav', { class: 'nav' }, navItems().filter(([k]) => !PRIMARY.includes(k)).map(([k, r]) =>
+        h('a', { href: `#/${k}`, onClick: () => ctx.close() }, icon(r.icon, 20), h('span', null, r.title)))),
+      h('button', { class: 'btn', type: 'button', onClick: () => { toggleTheme(); ctx.close(); } }, icon('moon', 18), 'تبديل الوضع الليلي'),
+      h('button', { class: 'btn', type: 'button', onClick: () => { ctx.close(); setTimeout(showPalette, 300); } }, icon('command', 18), 'لوحة الأوامر')),
+  });
+}
+
+/* ---------- Command Palette ---------- */
+const lazy = (path, fn) => () => import(path).then(fn);
+function commands(q) {
+  const ql = q.toLowerCase();
+  const out = [];
+  if (q) {
+    out.push(
+      { label: `أضف «${q}» إلى صندوق الأفكار`, icon: 'inbox', hint: 'إضافة', run: (t) => import('../modules/inbox.js').then((m) => m.addInboxText(t)) },
+      { label: `أضف «${q}» كمهمة لليوم`, icon: 'sun', hint: 'إضافة', run: (t) => import('../modules/today.js').then((m) => m.addTodayTask(t)) },
+    );
+  }
+  const base = [
+    ...navItems().map(([k, r]) => ({ label: `اذهب إلى ${r.title}`, icon: r.icon, hint: 'تنقل', run: () => router.go(k) })),
+    { label: 'ابدأ تركيز دقيقتين', icon: 'timer', hint: 'إجراء', run: () => import('../modules/focus.js').then((m) => m.startFocus({ projectId: state.projects.find((p) => p.status === 'active')?.id, minutes: 2 })) },
+    { label: 'مشروع جديد', icon: 'folder', hint: 'إجراء', run: () => import('../modules/projects.js').then((m) => m.newProjectDrawer()) },
+    { label: 'تفريغ فكرة في الصندوق', icon: 'inbox', hint: 'إجراء', run: () => router.go('inbox') },
+    { label: 'تبديل الوضع الليلي', icon: 'moon', hint: 'إجراء', run: toggleTheme },
+    { label: 'تصدير نسخة احتياطية', icon: 'download', hint: 'إجراء', run: () => import('../modules/settings.js').then((m) => m.backupNow()) },
+  ];
+  if (state.prefs.freelance) {
+    base.push(
+      { label: 'عميل جديد', icon: 'users', hint: 'إجراء', run: () => import('../modules/clients.js').then((m) => m.clientDrawer()) },
+      { label: 'مستند جديد (فاتورة / عرض سعر / عقد)', icon: 'file', hint: 'إجراء', run: () => import('../modules/finance.js').then((m) => m.docDrawer()) },
+      { label: 'حاسبة التسعير', icon: 'calc', hint: 'إجراء', run: () => { location.hash = '#/finance'; import('../modules/finance.js').then((m) => m.showTab('calc')); } },
+    );
+  }
+  out.push(...base.filter((c) => !q || c.label.toLowerCase().includes(ql)));
+  if (q) {
+    const hit = (s) => (s || '').toLowerCase().includes(ql);
+    state.projects.filter((p) => hit(p.name)).slice(0, 4).forEach((p) => out.push({ label: p.name, icon: 'folder', hint: 'مشروع', run: () => router.go('projects') }));
+    state.tasks.filter((t) => hit(t.text)).slice(0, 4).forEach((t) => out.push({ label: t.text, icon: 'check', hint: 'مهمة', run: () => router.go('today') }));
+    if (state.prefs.freelance) state.clients.filter((c) => hit(c.name)).slice(0, 4).forEach((c) => out.push({ label: c.name, icon: 'users', hint: 'عميل', run: () => router.go('clients') }));
+  }
+  return out;
+}
+const showPalette = () => openPalette(commands);
+
+/* ---------- Shell ---------- */
+function buildShell() {
+  clear(root);
+  navEl = h('nav', { class: 'nav', 'aria-label': 'التنقل الرئيسي' });
+  bottomEl = h('nav', { class: 'bottomnav', 'aria-label': 'التنقل السريع' });
+  view = h('main', { class: 'main', id: 'masar-view', tabindex: '-1' });
+  const mark = () => h('div', { class: 'brand-mark', 'aria-hidden': 'true' }, 'م');
+  const sidebar = h('aside', { class: 'sidebar' },
+    h('div', { class: 'brand' }, mark(), h('div', null, h('span', { class: 'brand-name' }, 'مسار'), h('span', { class: 'brand-sub' }, 'نظام تشغيل شخصي'))),
+    navEl,
+    h('div', { class: 'sidebar-foot' },
+      h('button', { class: 'btn btn-sm', type: 'button', onClick: showPalette }, icon('search', 16), 'بحث وأوامر', h('span', { class: 'kbd', style: { marginInlineStart: 'auto' } }, 'Ctrl K')),
+      h('button', { class: 'btn btn-sm btn-ghost', type: 'button', onClick: toggleTheme }, icon('moon', 16), 'الوضع الليلي')));
+  const topbar = h('div', { class: 'topbar' },
+    h('div', { class: 'brand' }, mark(), h('span', { class: 'brand-name' }, 'مسار')),
+    h('div', { class: 'row' },
+      h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'بحث وأوامر', onClick: showPalette }, icon('search')),
+      h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'تبديل الوضع الليلي', onClick: toggleTheme }, icon('moon'))));
+  // الـ topbar داخل .main على الموبايل
+  view.appendChild(topbar);
+  const content = h('div', { id: 'masar-content' });
+  view.appendChild(content);
+  root.appendChild(h('div', { class: 'app' }, sidebar, view, bottomEl));
+  return content;
+}
+
+function backupNag() {
+  const p = state.prefs, now = Date.now();
+  const hasData = state.projects.some((x) => !x.demo) || state.tasks.some((x) => !x.demo) || state.clients.some((x) => !x.demo) || state.inbox.some((x) => !x.demo);
+  if (!hasData || now - p.lastBackup < 14 * DAY || now - p.backupNagAt < DAY) return;
+  savePrefs({ backupNagAt: now }, { silent: true });
+  toast('عدّى أسبوعين من آخر نسخة احتياطية. بياناتك على جهازك فقط.', {
+    ms: 14000, action: { label: 'نسخ احتياطي الآن', icon: 'download', fn: () => import('../modules/settings.js').then((m) => m.backupNow()) },
+  });
+}
+
+async function boot() {
+  if (router.isPortal()) {
+    applyTheme();
+    addEventListener('hashchange', () => location.reload());
+    return renderPortal(root);
+  }
+  await init();
+  applyTheme(state.prefs.theme);
+  const content = buildShell();
+  subscribe(() => { applyTheme(state.prefs.theme); renderNav(); });
+  addEventListener('hashchange', () => { if (router.isPortal()) location.reload(); });
+  router.start(content, renderNav);
+  addEventListener('keydown', (e) => {
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); showPalette(); }
+  });
+  try { navigator.storage?.persist?.(); } catch { /* غير مدعوم */ }
+  setTimeout(backupNag, 4000);
+}
+
+boot().catch((e) => {
+  console.error(e);
+  clear(root);
+  root.appendChild(h('div', { class: 'card', style: { margin: '24px' } }, h('h2', null, 'تعذّر تشغيل مسار'), h('p', { class: 'muted' }, String(e?.message || e))));
+});

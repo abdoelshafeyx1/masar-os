@@ -1,141 +1,148 @@
-/**
- * Masar OS – Central State Store
- * Simple reactive store with subscribe/notify.
- * No external libraries.
- */
+// State Store مركزي: نسخة في الذاكرة + حفظ في IndexedDB + إشعار الواجهة
+import * as db from './db.js';
+import { DAY } from './domain.js';
 
-const listeners = new Set();
+const LISTS = ['projects', 'tasks', 'inbox', 'sessions', 'clients', 'invoices'];
+export const state = { ready: false, prefs: null, projects: [], tasks: [], inbox: [], sessions: [], clients: [], invoices: [] };
 
-const initialState = {
-  // UI
-  theme: null, // null = follow system, 'light' | 'dark'
-  currentRoute: 'today',
-  drawer: {
-    open: false,
-    title: '',
-    content: null, // HTMLElement or string
-    onSave: null,
-    onCancel: null,
-  },
-  paletteOpen: false,
-  sidebarOpen: false,
+const subs = new Set();
+export const subscribe = (fn) => { subs.add(fn); return () => subs.delete(fn); };
+export const emit = () => subs.forEach((f) => { try { f(); } catch (e) { console.error(e); } });
+export const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 
-  // Settings (stub for later batches)
-  settings: {
-    mode: 'personal', // 'personal' | 'freelance'
-    demoDataCleared: false,
-  },
-
-  // Placeholder collections (filled in later batches)
-  projects: [],
-  tasks: [],
-  inbox: [],
-  clients: [],
-  invoices: [],
-  sessions: [],
+export const DEFAULT_PREFS = {
+  id: 'prefs', theme: 'light', freelance: false, demo: false, name: '',
+  createdAt: 0, lastBackup: 0, backupNagAt: 0, seq: {}, rates: {},
+  brownOn: true, brownVol: 0.5,
+  identity: { studio: '', phone: '', email: '', payLink: '', currency: 'EGP', payments: [], logo: '', signature: '' },
 };
 
-let state = structuredClone(initialState);
-
-/**
- * Get a deep snapshot of current state (read-only usage recommended).
- */
-export function getState() {
-  return state;
-}
-
-/**
- * Partial update. Merges top-level keys.
- * @param {Partial<typeof initialState>} partial
- */
-export function setState(partial) {
-  state = { ...state, ...partial };
-  notify();
-}
-
-/**
- * Deep merge for nested objects (e.g. drawer, settings).
- * @param {string} key
- * @param {object} value
- */
-export function update(key, value) {
-  if (typeof state[key] === 'object' && state[key] !== null && !Array.isArray(state[key])) {
-    state = {
-      ...state,
-      [key]: { ...state[key], ...value },
-    };
+export async function init() {
+  const [settings, ...lists] = await Promise.all([db.getAll('settings'), ...LISTS.map((s) => db.getAll(s))]);
+  LISTS.forEach((s, i) => (state[s] = lists[i]));
+  const saved = settings.find((x) => x.id === 'prefs');
+  if (saved) {
+    state.prefs = { ...structuredClone(DEFAULT_PREFS), ...saved, identity: { ...DEFAULT_PREFS.identity, ...(saved.identity || {}) } };
   } else {
-    state = { ...state, [key]: value };
+    const dark = typeof matchMedia === 'function' && matchMedia('(prefers-color-scheme: dark)').matches;
+    state.prefs = { ...structuredClone(DEFAULT_PREFS), theme: dark ? 'dark' : 'light', createdAt: Date.now(), lastBackup: Date.now(), demo: true };
+    await db.put('settings', state.prefs);
+    await seedDemo();
   }
-  notify();
+  state.ready = true;
 }
 
-/**
- * Subscribe to state changes.
- * @param {(s: typeof state) => void} fn
- * @returns {() => void} unsubscribe
- */
-export function subscribe(fn) {
-  listeners.add(fn);
-  return () => listeners.delete(fn);
+export async function save(store, item, { silent = false } = {}) {
+  const now = Date.now();
+  item.id ??= uid();
+  item.createdAt ??= now;
+  item.updatedAt = now;
+  const list = state[store];
+  const i = list.findIndex((x) => x.id === item.id);
+  if (i >= 0) list[i] = item; else list.push(item);
+  if (!silent) emit();
+  try { await db.put(store, item); } catch (e) { console.error(e); }
+  return item;
 }
 
-function notify() {
-  listeners.forEach((fn) => {
-    try {
-      fn(state);
-    } catch (e) {
-      console.error('[MasarOS state] subscriber error', e);
-    }
+export async function remove(store, id, { silent = false } = {}) {
+  const list = state[store];
+  const i = list.findIndex((x) => x.id === id);
+  if (i < 0) return null;
+  const [item] = list.splice(i, 1);
+  if (!silent) emit();
+  try { await db.del(store, id); } catch (e) { console.error(e); }
+  return item;
+}
+
+export async function savePrefs(patch, { silent = false } = {}) {
+  state.prefs = { ...state.prefs, ...patch };
+  try { await db.put('settings', state.prefs); } catch (e) { console.error(e); }
+  if (!silent) emit();
+}
+
+export const find = (store, id) => state[store].find((x) => x.id === id);
+export const activeProject = () => state.projects.find((p) => p.status === 'active') || null;
+
+/* ---------- نسخ احتياطي واستيراد ---------- */
+export async function importBackup(obj) {
+  await db.importAll(obj);
+  await init();
+  emit();
+}
+export async function markBackup() { await savePrefs({ lastBackup: Date.now() }, { silent: true }); }
+export const exportBackup = () => db.exportAll();
+
+/* ---------- بيانات تجريبية ---------- */
+export async function clearDemo() {
+  for (const s of LISTS) {
+    const demo = state[s].filter((x) => x.demo);
+    for (const it of demo) await remove(s, it.id, { silent: true });
+  }
+  const id = state.prefs.identity;
+  if (id.studio === 'استوديو تجريبي') id.studio = '';
+  await savePrefs({ demo: false, seq: {}, identity: id });
+}
+
+export async function resetAll() {
+  await db.clearAll();
+  LISTS.forEach((s) => (state[s] = []));
+  const keep = { theme: state.prefs.theme };
+  state.prefs = { ...structuredClone(DEFAULT_PREFS), ...keep, createdAt: Date.now(), lastBackup: Date.now() };
+  await db.put('settings', state.prefs);
+  emit();
+}
+
+async function seedDemo() {
+  const now = Date.now();
+  const mk = (extra) => ({ id: uid(), demo: true, createdAt: now, updatedAt: now, ...extra });
+  const steps = (arr) => arr.map(([text, done]) => ({ id: uid(), text, done }));
+
+  const c1 = mk({ name: 'شركة النور للتجارة', phone: '01000000000', email: '', currency: 'EGP', notes: 'عميل تجريبي' });
+  const c2 = mk({ name: 'Nova Studio', phone: '', email: '', currency: 'USD', notes: 'عميل تجريبي بالدولار' });
+  state.clients.push(c1, c2);
+
+  const p1 = mk({
+    name: 'موقع معرض الأثاث', status: 'active', clientId: c1.id, price: 6000, currency: 'EGP', freeRevs: 2, revPrice: 300,
+    goal: 'تصميم صفحة المنتجات',
+    doneMeans: 'الصفحة تتفتح كويس على الموبايل ويقدر العميل يطلب منها',
+    lastDone: 'خلّصت تصميم الهيدر والقائمة الرئيسية',
+    nextStep: 'اكتب كارت المنتج الأول بالصورة والسعر',
+    steps: steps([['تصميم الهيدر', true], ['القائمة الرئيسية', true], ['صفحة الرئيسية', true], ['صفحة المنتجات', true], ['كارت المنتج', true], ['نموذج الطلب', false], ['اختبار الموبايل', false]]),
+    revisions: [{ id: uid(), text: 'تغيير لون الأزرار', date: now - 2 * DAY, price: 0 }],
   });
-}
+  const p2 = mk({
+    name: 'تعلّم React', status: 'waiting', goal: '', doneMeans: 'أبني تطبيق مهام صغير لوحدي',
+    lastDone: 'خلّصت درس الـ components', nextStep: 'ابدأ بدرس useState',
+    steps: steps([['components', true], ['useState', false], ['useEffect', false]]),
+  });
+  const p3 = mk({
+    name: 'شعار مطعم الأصيل', status: 'done', clientId: c2.id, price: 200, currency: 'USD', freeRevs: 3, revPrice: 25,
+    doneMeans: 'ملفات الشعار النهائية', lastDone: 'سلّمت الملفات', nextStep: '', steps: steps([['مسودات', true], ['النسخة النهائية', true]]), revisions: [], doneAt: now - 9 * DAY,
+  });
+  state.projects.push(p1, p2, p3);
 
-/**
- * Apply theme to documentElement.
- * @param {'light'|'dark'|null} theme
- */
-export function applyTheme(theme) {
-  const root = document.documentElement;
-  if (theme === 'light' || theme === 'dark') {
-    root.setAttribute('data-theme', theme);
-  } else {
-    root.removeAttribute('data-theme');
-  }
-  update('theme', theme);
-}
+  state.tasks.push(
+    mk({ text: 'رد على رسائل العميل', today: true, done: false }),
+    mk({ text: 'نموذج الطلب', today: true, done: false, projectId: p1.id, stepId: p1.steps[5].id }),
+    mk({ text: 'شرب مياه وحركة 5 دقايق', today: true, done: true, doneAt: now }),
+  );
+  state.inbox.push(
+    mk({ text: 'فكرة: إضافة وضع ليلي للموقع' }),
+    mk({ text: 'أسأل المحاسب عن ضريبة العمل الحر' }),
+    mk({ text: 'أجدد دومين المعرض' }),
+  );
+  state.sessions.push(mk({ projectId: p1.id, minutes: 25, at: now - 3600e3 }), mk({ projectId: p1.id, minutes: 15, at: now - DAY }));
 
-/**
- * Initialize theme from localStorage or system preference.
- */
-export function initTheme() {
-  const stored = localStorage.getItem('masar-theme');
-  if (stored === 'light' || stored === 'dark') {
-    applyTheme(stored);
-  } else {
-    // leave data-theme unset so prefers-color-scheme works
-    applyTheme(null);
-  }
-}
-
-/**
- * Toggle between light and dark (explicit).
- */
-export function toggleTheme() {
-  const current = document.documentElement.getAttribute('data-theme');
-  const systemDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
-  let next;
-  if (current === 'dark') {
-    next = 'light';
-  } else if (current === 'light') {
-    next = 'dark';
-  } else {
-    next = systemDark ? 'light' : 'dark';
-  }
-  localStorage.setItem('masar-theme', next);
-  applyTheme(next);
-}
-
-export function resetState() {
-  state = structuredClone(initialState);
-  notify();
+  const inv = (o) => mk({ type: 'invoice', lang: 'ar', tax: 0, notes: '', ...o });
+  state.invoices.push(
+    inv({ number: 'INV-2026-001', clientId: c1.id, projectId: p1.id, currency: 'EGP', status: 'paid', issuedAt: now - 12 * DAY, dueAt: now - 5 * DAY, paidAt: now - 3 * DAY, items: [{ desc: 'دفعة مقدمة 50%', qty: 1, price: 3000 }] }),
+    inv({ number: 'INV-2026-002', clientId: c1.id, projectId: p1.id, currency: 'EGP', status: 'sent', issuedAt: now - 20 * DAY, dueAt: now - 4 * DAY, items: [{ desc: 'مرحلة التصميم', qty: 1, price: 1500 }] }),
+    inv({ number: 'INV-2026-003', clientId: c2.id, projectId: p3.id, currency: 'USD', lang: 'en', status: 'sent', issuedAt: now - 2 * DAY, dueAt: now + 6 * DAY, items: [{ desc: 'Logo design — final delivery', qty: 1, price: 200 }] }),
+    mk({ type: 'quote', number: 'QT-2026-001', lang: 'ar', tax: 0, notes: '', clientId: c1.id, projectId: null, currency: 'EGP', status: 'draft', issuedAt: now, dueAt: now + 14 * DAY, items: [{ desc: 'صيانة شهرية للموقع', qty: 3, price: 800 }] }),
+  );
+  state.prefs.seq = { invoice: 3, quote: 1 };
+  state.prefs.identity = { ...state.prefs.identity, studio: 'استوديو تجريبي', currency: 'EGP' };
+  await db.put('settings', state.prefs);
+  for (const s of LISTS) for (const it of state[s]) await db.put(s, it);
 }

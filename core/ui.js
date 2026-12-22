@@ -1,337 +1,252 @@
-/**
- * Masar OS – UI primitives
- * Drawers, Command Palette, Undo Toast, mobile sidebar.
- * Zero alert/prompt/confirm.
- */
+// UI helpers: بناء DOM آمن (بدون innerHTML) + Drawer + Command Palette + Undo Toast
+const SVGNS = 'http://www.w3.org/2000/svg';
 
-import { getState, update, subscribe, toggleTheme } from './state.js';
-import { navigate, getRoutes } from './router.js';
+const ICONS = {
+  sun: 'M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z|M12 2v2|M12 20v2|M4.9 4.9l1.4 1.4|M17.7 17.7l1.4 1.4|M2 12h2|M20 12h2|M4.9 19.1l1.4-1.4|M17.7 6.3l1.4-1.4',
+  folder: 'M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z',
+  inbox: 'M22 12h-6l-2 3h-4l-2-3H2|M5.5 5h13L22 12v6a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-6z',
+  timer: 'M12 9v4l2 2|M12 21a8 8 0 1 0 0-16 8 8 0 0 0 0 16z|M9 2h6',
+  users: 'M17 21v-2a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v2|M10 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8z|M21 21v-2a4 4 0 0 0-3-3.9|M16 3.1a4 4 0 0 1 0 7.8',
+  wallet: 'M3 7a2 2 0 0 1 2-2h14v4|M3 7v10a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-6a2 2 0 0 0-2-2H5a2 2 0 0 1-2-2z|M16 14h2',
+  sliders: 'M4 6h10|M18 6h2|M4 12h4|M12 12h8|M4 18h12|M20 18h0|M14 4v4|M8 10v4|M16 16v4',
+  plus: 'M12 5v14|M5 12h14',
+  search: 'M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14z|M21 21l-4.3-4.3',
+  x: 'M18 6L6 18|M6 6l12 12',
+  check: 'M20 6L9 17l-5-5',
+  trash: 'M3 6h18|M8 6V4h8v2|M6 6l1 14h10l1-14',
+  moon: 'M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z',
+  play: 'M6 4l14 8-14 8z',
+  pause: 'M7 4h3v16H7z|M14 4h3v16h-3z',
+  download: 'M12 3v12|M7 10l5 5 5-5|M4 21h16',
+  upload: 'M12 15V3|M7 8l5-5 5 5|M4 21h16',
+  print: 'M6 9V3h12v6|M6 18H4v-7h16v7h-2|M8 14h8v7H8z',
+  message: 'M21 12a8 8 0 0 1-11.7 7L3 21l2-5.3A8 8 0 1 1 21 12z',
+  link: 'M10 14a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1|M14 10a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1',
+  edit: 'M12 20h9|M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z',
+  command: 'M7 3a3 3 0 0 0 0 6h10a3 3 0 1 0-3-3v12a3 3 0 1 0 3-3H7a3 3 0 1 0 3 3V6a3 3 0 0 0-3-3z',
+  undo: 'M3 7v6h6|M21 17a9 9 0 0 0-15-6.7L3 13',
+  file: 'M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z|M14 3v6h6',
+  menu: 'M4 6h16|M4 12h16|M4 18h16',
+  arrow: 'M19 12H5|M11 6l-6 6 6 6',
+  sparkle: 'M12 3l2 6 6 2-6 2-2 6-2-6-6-2 6-2z',
+  volume: 'M11 5L6 9H2v6h4l5 4z|M15.5 8.5a5 5 0 0 1 0 7|M18.5 5.5a9 9 0 0 1 0 13',
+  mute: 'M11 5L6 9H2v6h4l5 4z|M22 9l-6 6|M16 9l6 6',
+  calc: 'M6 2h12a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2z|M8 6h8|M8 11h.01|M12 11h.01|M16 11h.01|M8 15h.01|M12 15h.01|M16 15h.01',
+};
 
-let drawerEl = null;
-let drawerOverlay = null;
-let toastContainer = null;
-let paletteOverlay = null;
-let paletteInput = null;
-let paletteList = null;
-let sidebarEl = null;
-let sidebarOverlay = null;
+export function icon(name, size = 20) {
+  const s = document.createElementNS(SVGNS, 'svg');
+  s.setAttribute('viewBox', '0 0 24 24');
+  s.setAttribute('width', size);
+  s.setAttribute('height', size);
+  s.setAttribute('fill', 'none');
+  s.setAttribute('stroke', 'currentColor');
+  s.setAttribute('stroke-width', '2');
+  s.setAttribute('stroke-linecap', 'round');
+  s.setAttribute('stroke-linejoin', 'round');
+  s.setAttribute('aria-hidden', 'true');
+  s.setAttribute('class', 'icon');
+  (ICONS[name] || '').split('|').forEach((d) => {
+    const p = document.createElementNS(SVGNS, 'path');
+    p.setAttribute('d', d);
+    s.appendChild(p);
+  });
+  return s;
+}
 
-const undoStack = [];
-const UNDO_DURATION = 5000;
+/* ---------- h(): كل النصوص تدخل كـ text nodes → XSS-safe ---------- */
+const PROPS = new Set(['value', 'checked', 'disabled', 'selected', 'hidden', 'textContent']);
+function add(el, k) {
+  if (k == null || k === false || k === true) return;
+  if (Array.isArray(k)) return k.forEach((x) => add(el, x));
+  el.appendChild(k.nodeType ? k : document.createTextNode(String(k)));
+}
+export function h(tag, attrs, ...kids) {
+  const el = document.createElement(tag);
+  if (attrs) {
+    for (const k in attrs) {
+      const v = attrs[k];
+      if (v == null || v === false) continue;
+      if (k === 'class') el.className = v;
+      else if (k === 'style' && typeof v === 'object') Object.assign(el.style, v);
+      else if (k === 'dataset') Object.assign(el.dataset, v);
+      else if (k.length > 2 && k.startsWith('on') && typeof v === 'function') el.addEventListener(k.slice(2).toLowerCase(), v);
+      else if (PROPS.has(k)) el[k] = v;
+      else el.setAttribute(k, v === true ? '' : v);
+    }
+  }
+  kids.forEach((k) => add(el, k));
+  return el;
+}
+export const clear = (el) => { while (el.firstChild) el.removeChild(el.firstChild); return el; };
+
+/* ---------- Form helpers ---------- */
+export const field = (label, control, hint) =>
+  h('label', { class: 'field' }, h('span', { class: 'field-label' }, label), control, hint ? h('span', { class: 'field-hint' }, hint) : null);
+export const input = (o = {}) => h('input', { class: 'input', type: 'text', autocomplete: 'off', ...o });
+export const textarea = (o = {}) => h('textarea', { class: 'input', rows: 3, ...o });
+export function select(options, { value, ...o } = {}) {
+  const s = h('select', { class: 'input', ...o });
+  options.forEach(([v, l]) => s.appendChild(h('option', { value: v }, l)));
+  if (value != null) s.value = String(value);
+  return s;
+}
+export function pageHead(title, sub, ...actions) {
+  return h('header', { class: 'page-head' },
+    h('div', null, h('h1', null, title), sub ? h('p', { class: 'muted' }, sub) : null),
+    actions.length ? h('div', { class: 'page-actions' }, actions) : null);
+}
+export function emptyState(title, sub, action, ic = 'sparkle') {
+  return h('div', { class: 'empty' }, icon(ic, 32), h('strong', null, title), sub ? h('span', null, sub) : null, action || null);
+}
+export const badge = (text, kind = '') => h('span', { class: `badge ${kind}`.trim() }, text);
+
+/* ---------- Toast + Undo ---------- */
+function toasts() {
+  let box = document.getElementById('toasts');
+  if (!box) {
+    box = h('div', { id: 'toasts', 'aria-live': 'polite', role: 'region', 'aria-label': 'إشعارات' });
+    document.body.appendChild(box);
+  }
+  return box;
+}
+export function toast(msg, opts = {}) {
+  const t = h('div', { class: 'toast', role: 'status' }, h('span', null, msg));
+  let timer;
+  const dismiss = () => { clearTimeout(timer); t.classList.remove('show'); setTimeout(() => t.remove(), 220); };
+  if (opts.action) {
+    t.appendChild(h('button', { class: 'toast-act', type: 'button', onClick: () => { dismiss(); opts.action.fn(); } },
+      opts.action.icon === false ? null : icon(opts.action.icon || 'undo', 16), opts.action.label || 'تراجع'));
+  }
+  toasts().appendChild(t);
+  requestAnimationFrame(() => t.classList.add('show'));
+  timer = setTimeout(dismiss, opts.ms ?? 5000);
+  return dismiss;
+}
+export const undoToast = (msg, fn) => toast(msg, { action: { label: 'تراجع', fn } });
 
 /* ---------- Drawer ---------- */
+let drawerState = null;
+export function closeDrawer(immediate = false) {
+  const d = drawerState;
+  if (!d) return;
+  drawerState = null;
+  document.removeEventListener('keydown', d.onKey, true);
+  d.backdrop.classList.remove('open');
+  d.el.classList.remove('open');
+  document.body.classList.remove('no-scroll');
+  const cleanup = () => { d.backdrop.remove(); d.el.remove(); };
+  if (immediate) cleanup(); else setTimeout(cleanup, 260);
+  d.onClose?.();
+  d.prev?.focus?.({ preventScroll: true });
+}
 
-export function openDrawer({ title, body, onSave, onCancel, saveLabel = 'حفظ' }) {
-  if (!drawerEl) return;
-
-  const titleNode = drawerEl.querySelector('.drawer-title');
-  const bodyNode = drawerEl.querySelector('.drawer-body');
-  const footerNode = drawerEl.querySelector('.drawer-footer');
-
-  titleNode.textContent = title || '';
-  bodyNode.innerHTML = '';
-
-  if (typeof body === 'string') {
-    bodyNode.innerHTML = body;
-  } else if (body instanceof HTMLElement) {
-    bodyNode.appendChild(body);
-  }
-
-  footerNode.innerHTML = '';
-  const cancelBtn = document.createElement('button');
-  cancelBtn.className = 'btn btn-secondary';
-  cancelBtn.textContent = 'إلغاء';
-  cancelBtn.addEventListener('click', () => {
-    closeDrawer();
-    if (typeof onCancel === 'function') onCancel();
-  });
-
-  const saveBtn = document.createElement('button');
-  saveBtn.className = 'btn btn-primary';
-  saveBtn.textContent = saveLabel;
-  saveBtn.addEventListener('click', () => {
-    if (typeof onSave === 'function') {
-      const result = onSave(bodyNode);
-      if (result !== false) closeDrawer();
-    } else {
-      closeDrawer();
+export function openDrawer({ title, build, onClose, wide = false }) {
+  closeDrawer(true);
+  const prev = document.activeElement;
+  const backdrop = h('div', { class: 'backdrop' });
+  const body = h('div', { class: 'drawer-body' });
+  const titleEl = h('h2', null, title);
+  const el = h('aside', { class: 'drawer' + (wide ? ' wide' : ''), role: 'dialog', 'aria-modal': 'true', 'aria-label': title },
+    h('header', { class: 'drawer-head' }, titleEl,
+      h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'إغلاق', onClick: () => closeDrawer() }, icon('x'))),
+    body);
+  const onKey = (e) => {
+    if (e.key === 'Escape') { e.stopPropagation(); closeDrawer(); return; }
+    if (e.key === 'Tab') {
+      const f = [...el.querySelectorAll('button,a[href],input,select,textarea,[tabindex]:not([tabindex="-1"])')].filter((x) => !x.disabled && x.offsetParent !== null);
+      if (!f.length) return;
+      const first = f[0], last = f[f.length - 1];
+      if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+      else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
     }
+  };
+  document.addEventListener('keydown', onKey, true);
+  backdrop.addEventListener('click', () => closeDrawer());
+  drawerState = { el, backdrop, onKey, onClose, prev };
+  document.body.append(backdrop, el);
+  document.body.classList.add('no-scroll');
+  const ctx = { body, close: () => closeDrawer(), setTitle: (t) => { titleEl.textContent = t; } };
+  body.appendChild(build(ctx));
+  requestAnimationFrame(() => {
+    backdrop.classList.add('open');
+    el.classList.add('open');
+    body.querySelector('input:not([type=hidden]),textarea,select')?.focus({ preventScroll: true });
   });
-
-  footerNode.append(cancelBtn, saveBtn);
-
-  drawerEl.classList.add('open');
-  drawerOverlay.classList.add('open');
-  update('drawer', { open: true, title, onSave, onCancel });
-
-  // focus first input if any
-  const firstInput = bodyNode.querySelector('input, textarea, select');
-  if (firstInput) setTimeout(() => firstInput.focus(), 50);
+  return ctx;
 }
-
-export function closeDrawer() {
-  if (!drawerEl) return;
-  drawerEl.classList.remove('open');
-  drawerOverlay.classList.remove('open');
-  update('drawer', { open: false, title: '', content: null, onSave: null, onCancel: null });
-}
-
-/* ---------- Undo Toast ---------- */
-
-/**
- * Show undo toast. Call action immediately, offer undo for 5s.
- * @param {string} message
- * @param {() => void} undoFn
- */
-export function showUndo(message, undoFn) {
-  if (!toastContainer) return;
-
-  const toast = document.createElement('div');
-  toast.className = 'toast';
-  toast.setAttribute('role', 'status');
-
-  const text = document.createElement('span');
-  text.textContent = message;
-
-  const action = document.createElement('button');
-  action.className = 'toast-action';
-  action.textContent = 'تراجع';
-  action.addEventListener('click', () => {
-    if (typeof undoFn === 'function') undoFn();
-    removeToast(toast);
-  });
-
-  toast.append(text, action);
-  toastContainer.appendChild(toast);
-
-  const timer = setTimeout(() => removeToast(toast), UNDO_DURATION);
-  toast._timer = timer;
-}
-
-function removeToast(toast) {
-  if (!toast || !toast.parentNode) return;
-  clearTimeout(toast._timer);
-  toast.classList.add('leaving');
-  setTimeout(() => toast.remove(), 160);
-}
+export const actionsRow = (...kids) => h('div', { class: 'drawer-actions' }, kids);
 
 /* ---------- Command Palette ---------- */
-
-const paletteCommands = [
-  { id: 'nav-today', label: 'الذهاب إلى اليوم', keywords: 'today يوم', action: () => navigate('today') },
-  { id: 'nav-projects', label: 'الذهاب إلى المشاريع', keywords: 'projects مشاريع', action: () => navigate('projects') },
-  { id: 'nav-inbox', label: 'صندوق الأفكار', keywords: 'inbox أفكار تفريغ', action: () => navigate('inbox') },
-  { id: 'nav-focus', label: 'استوديو التركيز', keywords: 'focus تركيز مؤقت', action: () => navigate('focus') },
-  { id: 'nav-clients', label: 'العملاء', keywords: 'clients عملاء', action: () => navigate('clients') },
-  { id: 'nav-finance', label: 'الرادار المالي', keywords: 'finance مال فواتير', action: () => navigate('finance') },
-  { id: 'nav-settings', label: 'الإعدادات', keywords: 'settings إعدادات', action: () => navigate('settings') },
-  { id: 'theme', label: 'تبديل الوضع الليلي / النهاري', keywords: 'theme dark light وضع ليلي', action: () => toggleTheme() },
-];
-
-let activePaletteIndex = 0;
-
-export function openPalette() {
-  if (!paletteOverlay) return;
-  paletteOverlay.classList.add('open');
-  update('paletteOpen', true);
-  paletteInput.value = '';
-  activePaletteIndex = 0;
-  renderPaletteList('');
-  setTimeout(() => paletteInput.focus(), 30);
-}
-
-export function closePalette() {
-  if (!paletteOverlay) return;
-  paletteOverlay.classList.remove('open');
-  update('paletteOpen', false);
-}
-
-function renderPaletteList(query) {
-  const q = query.trim().toLowerCase();
-  const filtered = paletteCommands.filter((c) => {
-    if (!q) return true;
-    return c.label.includes(q) || c.keywords.includes(q);
+let paletteEl = null;
+export function closePalette() { paletteEl?.remove(); paletteEl = null; }
+export function openPalette(getCommands) {
+  if (paletteEl) return closePalette();
+  let items = [], idx = 0;
+  const list = h('ul', { class: 'palette-list', role: 'listbox', id: 'palette-list' });
+  const inp = h('input', {
+    class: 'palette-input', type: 'text', placeholder: 'اكتب أمراً أو ابحث… (مهمة، مشروع، عميل)',
+    role: 'combobox', 'aria-expanded': 'true', 'aria-controls': 'palette-list', 'aria-label': 'لوحة الأوامر', autocomplete: 'off',
   });
-
-  paletteList.innerHTML = '';
-  if (filtered.length === 0) {
-    const empty = document.createElement('div');
-    empty.className = 'palette-empty';
-    empty.textContent = 'لا توجد نتائج';
-    paletteList.appendChild(empty);
-    return;
-  }
-
-  filtered.forEach((cmd, i) => {
-    const btn = document.createElement('button');
-    btn.className = 'palette-item' + (i === activePaletteIndex ? ' active' : '');
-    btn.type = 'button';
-    btn.dataset.id = cmd.id;
-    btn.innerHTML = `<span>${escapeHtml(cmd.label)}</span>`;
-    btn.addEventListener('click', () => {
-      cmd.action();
-      closePalette();
-    });
-    btn.addEventListener('mouseenter', () => {
-      activePaletteIndex = i;
-      highlightPalette();
-    });
-    paletteList.appendChild(btn);
+  const paint = () => {
+    clear(list);
+    if (!items.length) { list.appendChild(h('li', { class: 'palette-empty' }, 'لا نتائج')); return; }
+    items.forEach((c, i) => list.appendChild(h('li', {
+      class: 'palette-item', role: 'option', 'aria-selected': String(i === idx),
+      onMousemove: () => { if (idx !== i) { idx = i; mark(); } },
+      onClick: () => run(c),
+    }, icon(c.icon || 'arrow', 18), h('span', null, c.label), c.hint ? h('span', { class: 'hint' }, c.hint) : null)));
+  };
+  const mark = () => [...list.children].forEach((li, i) => { li.setAttribute('aria-selected', String(i === idx)); if (i === idx) li.scrollIntoView({ block: 'nearest' }); });
+  const refresh = () => { items = getCommands(inp.value.trim()); idx = 0; paint(); };
+  const run = (c) => { closePalette(); setTimeout(() => c.run(inp.value.trim()), 30); };
+  inp.addEventListener('input', refresh);
+  inp.addEventListener('keydown', (e) => {
+    if (e.key === 'ArrowDown') { e.preventDefault(); idx = Math.min(items.length - 1, idx + 1); mark(); }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); idx = Math.max(0, idx - 1); mark(); }
+    else if (e.key === 'Enter') { e.preventDefault(); if (items[idx]) run(items[idx]); }
+    else if (e.key === 'Escape') { e.preventDefault(); closePalette(); }
   });
+  paletteEl = h('div', { class: 'palette-wrap', onClick: (e) => { if (e.target === paletteEl) closePalette(); } },
+    h('div', { class: 'palette', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'لوحة الأوامر' }, inp, list));
+  document.body.appendChild(paletteEl);
+  refresh();
+  inp.focus();
 }
 
-function highlightPalette() {
-  const items = paletteList.querySelectorAll('.palette-item');
-  items.forEach((el, i) => el.classList.toggle('active', i === activePaletteIndex));
+/* ---------- أدوات متنوعة ---------- */
+export function download(name, text, mime = 'application/json') {
+  const a = h('a', { href: URL.createObjectURL(new Blob([text], { type: mime })), download: name });
+  document.body.appendChild(a);
+  a.click();
+  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 800);
 }
-
-function runActivePalette() {
-  const items = paletteList.querySelectorAll('.palette-item');
-  if (items[activePaletteIndex]) items[activePaletteIndex].click();
+export async function copyText(text) {
+  try { await navigator.clipboard.writeText(text); return true; } catch { /* fallback */ }
+  const ta = h('textarea', { style: { position: 'fixed', opacity: '0' } });
+  ta.value = text;
+  document.body.appendChild(ta);
+  ta.select();
+  let ok = false;
+  try { ok = document.execCommand('copy'); } catch { ok = false; }
+  ta.remove();
+  return ok;
 }
-
-function escapeHtml(str) {
-  const d = document.createElement('div');
-  d.textContent = str;
-  return d.innerHTML;
-}
-
-/* ---------- Mobile Sidebar ---------- */
-
-export function openSidebar() {
-  if (!sidebarEl) return;
-  sidebarEl.classList.add('open');
-  if (sidebarOverlay) sidebarOverlay.classList.add('visible');
-  update('sidebarOpen', true);
-}
-
-export function closeSidebar() {
-  if (!sidebarEl) return;
-  sidebarEl.classList.remove('open');
-  if (sidebarOverlay) sidebarOverlay.classList.remove('visible');
-  update('sidebarOpen', false);
-}
-
-export function toggleSidebar() {
-  const { sidebarOpen } = getState();
-  if (sidebarOpen) closeSidebar();
-  else openSidebar();
-}
-
-/* ---------- Keyboard ---------- */
-
-function onKeyDown(e) {
-  const isMod = e.metaKey || e.ctrlKey;
-
-  // Cmd/Ctrl + K → palette
-  if (isMod && e.key.toLowerCase() === 'k') {
-    e.preventDefault();
-    if (getState().paletteOpen) closePalette();
-    else openPalette();
-    return;
-  }
-
-  // Escape
-  if (e.key === 'Escape') {
-    if (getState().paletteOpen) {
-      closePalette();
-      return;
-    }
-    if (getState().drawer.open) {
-      closeDrawer();
-      return;
-    }
-    if (getState().sidebarOpen) {
-      closeSidebar();
-      return;
-    }
-  }
-
-  // Palette navigation
-  if (getState().paletteOpen) {
-    if (e.key === 'ArrowDown') {
-      e.preventDefault();
-      const items = paletteList.querySelectorAll('.palette-item');
-      activePaletteIndex = Math.min(activePaletteIndex + 1, items.length - 1);
-      highlightPalette();
-    } else if (e.key === 'ArrowUp') {
-      e.preventDefault();
-      activePaletteIndex = Math.max(activePaletteIndex - 1, 0);
-      highlightPalette();
-    } else if (e.key === 'Enter') {
-      e.preventDefault();
-      runActivePalette();
-    }
-  }
-}
-
-/* ---------- Init ---------- */
-
-export function initUI() {
-  drawerEl = document.getElementById('drawer');
-  drawerOverlay = document.getElementById('drawer-overlay');
-  toastContainer = document.getElementById('toast-container');
-  paletteOverlay = document.getElementById('palette-overlay');
-  paletteInput = document.getElementById('palette-input');
-  paletteList = document.getElementById('palette-list');
-  sidebarEl = document.getElementById('sidebar');
-  sidebarOverlay = document.getElementById('sidebar-overlay');
-
-  // Drawer overlay click
-  if (drawerOverlay) {
-    drawerOverlay.addEventListener('click', closeDrawer);
-  }
-
-  // Palette
-  if (paletteInput) {
-    paletteInput.addEventListener('input', (e) => {
-      activePaletteIndex = 0;
-      renderPaletteList(e.target.value);
-    });
-  }
-  if (paletteOverlay) {
-    paletteOverlay.addEventListener('click', (e) => {
-      if (e.target === paletteOverlay) closePalette();
-    });
-  }
-
-  // Sidebar overlay
-  if (sidebarOverlay) {
-    sidebarOverlay.addEventListener('click', closeSidebar);
-  }
-
-  // Menu button (mobile)
-  const menuBtn = document.getElementById('menu-btn');
-  if (menuBtn) {
-    menuBtn.addEventListener('click', toggleSidebar);
-  }
-
-  // Theme toggle
-  const themeBtn = document.getElementById('theme-btn');
-  if (themeBtn) {
-    themeBtn.addEventListener('click', toggleTheme);
-  }
-
-  // Nav items
-  document.querySelectorAll('[data-route]').forEach((el) => {
-    el.addEventListener('click', (e) => {
-      e.preventDefault();
-      const route = el.getAttribute('data-route');
-      if (route) navigate(route);
-      closeSidebar();
-    });
-  });
-
-  // Global keyboard
-  document.addEventListener('keydown', onKeyDown);
-
-  // Keep UI in sync with state (sidebar)
-  subscribe((s) => {
-    if (sidebarEl) {
-      sidebarEl.classList.toggle('open', s.sidebarOpen);
-    }
-    if (sidebarOverlay) {
-      sidebarOverlay.classList.toggle('visible', s.sidebarOpen);
-    }
+export function fileToDataURL(file, max = 420) {
+  return new Promise((resolve, reject) => {
+    if (!file || !file.type.startsWith('image/')) return reject(new Error('اختر صورة'));
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      const r = Math.min(1, max / Math.max(img.width, img.height));
+      const c = document.createElement('canvas');
+      c.width = Math.max(1, Math.round(img.width * r));
+      c.height = Math.max(1, Math.round(img.height * r));
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(url);
+      resolve(c.toDataURL('image/png'));
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('تعذّر قراءة الصورة')); };
+    img.src = url;
   });
 }

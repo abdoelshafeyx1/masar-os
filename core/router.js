@@ -1,152 +1,66 @@
-/**
- * Masar OS – SPA Router
- * Hash-based routing with lazy view loading stubs.
- * Supports client-portal snapshot links later (#portal=...).
- */
+// Router: تنقل SPA فوري عبر الـ hash + Lazy Loading للموديولات
+import { h, clear, icon } from './ui.js';
+import { state, subscribe } from './state.js';
 
-import { getState, setState, update } from './state.js';
-
-const routes = {
-  today: {
-    title: 'اليوم',
-    load: () => import('../modules/today.js').catch(() => null),
-  },
-  projects: {
-    title: 'المشاريع',
-    load: () => import('../modules/projects.js').catch(() => null),
-  },
-  inbox: {
-    title: 'صندوق الأفكار',
-    load: () => import('../modules/inbox.js').catch(() => null),
-  },
-  focus: {
-    title: 'استوديو التركيز',
-    load: () => import('../modules/focus.js').catch(() => null),
-  },
-  clients: {
-    title: 'العملاء',
-    load: () => import('../modules/clients.js').catch(() => null),
-  },
-  finance: {
-    title: 'الرادار المالي',
-    load: () => import('../modules/finance.js').catch(() => null),
-  },
-  settings: {
-    title: 'الإعدادات',
-    load: () => Promise.resolve(null),
-  },
+export const ROUTES = {
+  today: { title: 'اليوم', icon: 'sun', load: () => import('../modules/today.js') },
+  projects: { title: 'المشاريع', icon: 'folder', load: () => import('../modules/projects.js') },
+  inbox: { title: 'صندوق الأفكار', icon: 'inbox', load: () => import('../modules/inbox.js') },
+  focus: { title: 'التركيز', icon: 'timer', load: () => import('../modules/focus.js') },
+  clients: { title: 'العملاء', icon: 'users', freelance: true, load: () => import('../modules/clients.js') },
+  finance: { title: 'المالية', icon: 'wallet', freelance: true, load: () => import('../modules/finance.js') },
+  settings: { title: 'الإعدادات', icon: 'sliders', load: () => import('../modules/settings.js') },
 };
 
-let contentEl = null;
-let titleEl = null;
+let view = null, onChange = null, cleanup = null, token = 0, pending = 0, currentName = null;
 
-/**
- * Parse current hash.
- * @returns {{ route: string, params: URLSearchParams }}
- */
-export function parseHash() {
-  const raw = window.location.hash.slice(1) || 'today';
-  // Support future portal links: #portal=ENCODED or #today
-  if (raw.startsWith('portal=')) {
-    return { route: 'portal', params: new URLSearchParams(raw) };
-  }
-  const [routePart, query] = raw.split('?');
-  const route = routePart || 'today';
-  return { route, params: new URLSearchParams(query || '') };
+export function parse() {
+  const m = location.hash.match(/^#\/([a-z]+)(?:\/(.*))?$/);
+  return { name: m ? m[1] : 'today', arg: m?.[2] || '' };
+}
+export const isPortal = () => /^#\/c\//.test(location.hash);
+export const go = (name) => { if (location.hash === '#/' + name) render(false); else location.hash = '#/' + name; };
+export const enabled = (name) => { const r = ROUTES[name]; return !!r && (!r.freelance || state.prefs?.freelance); };
+export const current = () => currentName;
+
+async function render(animate = true) {
+  let { name, arg } = parse();
+  if (!enabled(name)) { name = 'today'; arg = ''; if (location.hash !== '#/today') history.replaceState(null, '', '#/today'); }
+  const my = ++token;
+  const route = ROUTES[name];
+  const isNav = name !== currentName;
+  currentName = name;
+  onChange?.(name);
+  let mod;
+  try { mod = await route.load(); } catch (e) { console.error(e); return fail(e); }
+  if (my !== token) return;
+  const y = window.scrollY;
+  const ae = document.activeElement;
+  const keep = !isNav && ae && view.contains(ae) && /^(INPUT|TEXTAREA)$/.test(ae.tagName) ? ae.getAttribute('aria-label') : null;
+  try { cleanup?.(); } catch (e) { console.error(e); }
+  cleanup = typeof mod.destroy === 'function' ? mod.destroy : null;
+  clear(view);
+  view.classList.toggle('view-in', animate && isNav);
+  try { mod.render(view, { arg }); } catch (e) { console.error(e); return fail(e); }
+  window.scrollTo(0, isNav ? 0 : y);
+  if (keep) view.querySelector(`[aria-label="${CSS.escape(keep)}"]`)?.focus();
 }
 
-/**
- * Navigate to a route.
- * @param {string} route
- * @param {Record<string,string>} [query]
- */
-export function navigate(route, query = {}) {
-  const qs = new URLSearchParams(query).toString();
-  const hash = qs ? `${route}?${qs}` : route;
-  if (window.location.hash.slice(1) === hash) {
-    // force re-render
-    renderRoute(route);
-    return;
-  }
-  window.location.hash = hash;
+function fail(e) {
+  clear(view);
+  view.appendChild(h('div', { class: 'card' }, h('h2', null, 'حصلت مشكلة في تحميل الصفحة'),
+    h('p', { class: 'muted sp-top' }, 'تأكد من الاتصال بالإنترنت ثم حدّث الصفحة. ', String(e?.message || e)),
+    h('button', { class: 'btn btn-primary sp-top', onClick: () => location.reload() }, icon('undo', 18), 'إعادة المحاولة')));
 }
 
-async function renderRoute(routeName) {
-  const route = routes[routeName] || routes.today;
-  setState({ currentRoute: routeName });
-
-  if (titleEl) {
-    titleEl.textContent = route.title;
-  }
-
-  // Update nav active states
-  document.querySelectorAll('[data-route]').forEach((el) => {
-    const isActive = el.getAttribute('data-route') === routeName;
-    el.classList.toggle('active', isActive);
-    if (isActive) {
-      el.setAttribute('aria-current', 'page');
-    } else {
-      el.removeAttribute('aria-current');
-    }
+export function start(el, cb) {
+  view = el;
+  onChange = cb;
+  addEventListener('hashchange', () => { if (!isPortal()) render(true); });
+  // أي تغيير في البيانات يعيد رسم الصفحة الحالية (دفعة واحدة لكل إطار)
+  subscribe(() => {
+    if (pending) return;
+    pending = requestAnimationFrame(() => { pending = 0; render(false); });
   });
-
-  if (!contentEl) return;
-
-  // Placeholder until modules are built
-  contentEl.innerHTML = '';
-  const placeholder = document.createElement('div');
-  placeholder.className = 'empty-state';
-  placeholder.innerHTML = `
-    <h3>${escapeHtml(route.title)}</h3>
-    <p class="text-secondary text-sm mt-2">هذه الشاشة ستُبنى في الدفعة القادمة.</p>
-  `;
-  contentEl.appendChild(placeholder);
-
-  // Try loading module (will succeed once modules exist)
-  try {
-    const mod = await route.load();
-    if (mod && typeof mod.render === 'function') {
-      contentEl.innerHTML = '';
-      mod.render(contentEl);
-    }
-  } catch (_)
-  {
-    // keep placeholder
-  }
-}
-
-function escapeHtml(str) {
-  const div = document.createElement('div');
-  div.textContent = str;
-  return div.innerHTML;
-}
-
-function onHashChange() {
-  const { route } = parseHash();
-  if (route === 'portal') {
-    // handled in later batch
-    contentEl.innerHTML = '<div class="empty-state"><h3>بوابة العميل</h3><p class="text-secondary text-sm">ستُفعّل في الدفعة 4ب</p></div>';
-    return;
-  }
-  renderRoute(routes[route] ? route : 'today');
-  // close mobile sidebar on navigate
-  update('sidebarOpen', false);
-}
-
-/**
- * Initialize router.
- * @param {{ content: HTMLElement, title: HTMLElement }} els
- */
-export function initRouter({ content, title }) {
-  contentEl = content;
-  titleEl = title;
-
-  window.addEventListener('hashchange', onHashChange);
-
-  // Initial render
-  onHashChange();
-}
-
-export function getRoutes() {
-  return Object.keys(routes);
+  render(true);
 }

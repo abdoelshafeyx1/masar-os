@@ -1,0 +1,86 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE html>
+<!--
+  مسار OS — غلاف بلوجر (App Shell)
+  ─────────────────────────────────────────────────────────────
+  الصفحة الرئيسية  = التطبيق الكامل (SPA) يُحمَّل من GitHub عبر jsDelivr
+  صفحة المقال      = المقال النظيف (للـ SEO) + شريط ثابت «افتح التطبيق»
+
+  قبل الرفع عدّل السطرين داخل MASAR_CONFIG أدناه (repo و version) ثم الصق الملف كاملاً في:
+  بلوجر ← القالب ← تعديل HTML.
+-->
+<html b:version='2' class='v2' expr:dir='data:blog.languageDirection' lang='ar' xmlns='http://www.w3.org/1999/xhtml' xmlns:b='http://www.google.com/2005/gml/b' xmlns:data='http://www.google.com/2005/gml/data' xmlns:expr='http://www.google.com/2005/gml/expr'>
+<head>
+  <meta content='width=device-width, initial-scale=1, viewport-fit=cover' name='viewport'/>
+  <meta content='#F5F1EA' name='theme-color'/>
+  <title><data:blog.pageTitle/></title>
+  <b:include data='blog' name='all-head-content'/>
+
+  <!-- ====== الإعداد الوحيد الذي تغيّره ====== -->
+  <script type='text/javascript'>
+  //<![CDATA[
+  var MASAR_CONFIG = {
+    repo: 'abdoelshafeyx1/masar-os',  // ← اسم المستخدم/اسم الريبو على GitHub
+    version: 'v1.0.0'      // ← tag الإصدار (لا تستخدم main أبداً: الـ CDN يخزّن الملفات طويلاً)
+  };
+  // يمنع وميض الثيم قبل تحميل التطبيق
+  try { var t = localStorage.getItem('masar-theme'); if (t) document.documentElement.setAttribute('data-theme', t); else if (matchMedia('(prefers-color-scheme: dark)').matches) document.documentElement.setAttribute('data-theme', 'dark'); } catch (e) {}
+  //]]>
+  </script>
+
+  <link href='https://fonts.googleapis.com' rel='preconnect'/>
+  <link crossorigin='anonymous' href='https://fonts.gstatic.com' rel='preconnect'/>
+  <link href='https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@500;700&amp;display=swap' rel='stylesheet'/>
+
+  <b:skin><![CDATA[
+  /* أنماط الغلاف فقط. أنماط التطبيق تُحمَّل من styles/*.css */
+  body { margin: 0; background: #F5F1EA; color: #1F2933; font-family: "IBM Plex Sans Arabic", system-ui, sans-serif; }
+  :root[data-theme="dark"] body { background: #0F191A; color: #F5EFE6; }
+  #navbar-iframe, .navbar { display: none !important; }
+  .masar-loading { display: grid; place-items: center; min-height: 100vh; color: #5C6770; }
+
+  /* الصفحة الرئيسية: التطبيق وحده. المقالات تبقى في الـ DOM لمحركات البحث */
+  body.masar-index .masar-article { display: none; }
+  .masar-article { max-width: 760px; margin: 0 auto; padding: 32px 16px 96px; line-height: 1.9; }
+  .masar-article img { max-width: 100%; height: auto; }
+  .masar-article a { color: #0F766E; }
+  .masar-open-bar { position: fixed; inset-inline: 0; bottom: 0; z-index: 20; padding: 14px; text-align: center; background: #0F766E; color: #fff; font-weight: 700; text-decoration: none; }
+  body.masar-index .masar-open-bar { display: none; }
+  ]]></b:skin>
+</head>
+
+<body expr:class='&quot;masar-&quot; + data:blog.pageType'>
+
+  <!-- الصفحة الرئيسية: حاوية التطبيق -->
+  <b:if cond='data:blog.pageType == &quot;index&quot;'>
+    <div id='masar-root'><div class='masar-loading'>جارٍ التحميل…</div></div>
+    <noscript><style>body.masar-index .masar-article { display: block !important; }</style></noscript>
+  </b:if>
+
+  <!-- محتوى بلوجر (مقالات): ظاهر في صفحات المقال، ومخفي بصرياً في الرئيسية -->
+  <div class='masar-article'>
+    <b:section class='main' id='main' maxwidgets='1' showaddelement='no'>
+      <b:widget id='Blog1' locked='true' title='Blog Posts' type='Blog' version='2'/>
+    </b:section>
+  </div>
+
+  <!-- صفحات المقال: شريط فتح التطبيق -->
+  <b:if cond='data:blog.pageType != &quot;index&quot;'>
+    <a class='masar-open-bar' expr:href='data:blog.homepageUrl + &quot;#/today&quot;'>افتح التطبيق</a>
+  </b:if>
+
+  <!-- المُحمِّل: يعمل فقط حين توجد حاوية التطبيق (الصفحة الرئيسية) -->
+  <script type='text/javascript'>
+  //<![CDATA[
+  (function () {
+    if (!document.getElementById('masar-root')) return;
+    var base = 'https://cdn.jsdelivr.net/gh/' + MASAR_CONFIG.repo + '@' + MASAR_CONFIG.version + '/';
+    ['tokens', 'layout', 'components'].forEach(function (n) {
+      var l = document.createElement('link'); l.rel = 'stylesheet'; l.href = base + 'styles/' + n + '.css'; document.head.appendChild(l);
+    });
+    var s = document.createElement('script'); s.type = 'module'; s.src = base + 'core/app.js'; document.head.appendChild(s);
+  })();
+  //]]>
+  </script>
+</body>
+</html>
