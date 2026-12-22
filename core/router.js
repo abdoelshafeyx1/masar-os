@@ -3,7 +3,9 @@ import { h, clear, icon } from './ui.js';
 import { state, subscribe } from './state.js';
 
 export const ROUTES = {
+  home: { title: 'الرئيسية', icon: 'grid', load: () => import('../modules/dashboard.js') },
   today: { title: 'اليوم', icon: 'sun', load: () => import('../modules/today.js') },
+  tasks: { title: 'المهام', icon: 'columns', load: () => import('../modules/tasks.js') },
   projects: { title: 'المشاريع', icon: 'folder', load: () => import('../modules/projects.js') },
   inbox: { title: 'صندوق الأفكار', icon: 'inbox', load: () => import('../modules/inbox.js') },
   focus: { title: 'التركيز', icon: 'timer', load: () => import('../modules/focus.js') },
@@ -16,7 +18,7 @@ let view = null, onChange = null, cleanup = null, token = 0, pending = 0, curren
 
 export function parse() {
   const m = location.hash.match(/^#\/([a-z]+)(?:\/(.*))?$/);
-  return { name: m ? m[1] : 'today', arg: m?.[2] || '' };
+  return { name: m ? m[1] : 'home', arg: m?.[2] || '' };
 }
 export const isPortal = () => /^#\/c\//.test(location.hash);
 export const go = (name) => { if (location.hash === '#/' + name) render(false); else location.hash = '#/' + name; };
@@ -25,7 +27,7 @@ export const current = () => currentName;
 
 async function render(animate = true) {
   let { name, arg } = parse();
-  if (!enabled(name)) { name = 'today'; arg = ''; if (location.hash !== '#/today') history.replaceState(null, '', '#/today'); }
+  if (!enabled(name)) { name = 'home'; arg = ''; if (location.hash !== '#/home') history.replaceState(null, '', '#/home'); }
   const my = ++token;
   const route = ROUTES[name];
   const isNav = name !== currentName;
@@ -43,7 +45,10 @@ async function render(animate = true) {
   view.classList.toggle('view-in', animate && isNav);
   try { mod.render(view, { arg }); } catch (e) { console.error(e); return fail(e); }
   window.scrollTo(0, isNav ? 0 : y);
-  if (keep) view.querySelector(`[aria-label="${CSS.escape(keep)}"]`)?.focus();
+  if (keep) {
+    const el = view.querySelector(`[aria-label="${CSS.escape(keep)}"]`);
+    if (el) { el.focus(); try { el.setSelectionRange(el.value.length, el.value.length); } catch { /* ليس حقل نص */ } }
+  }
 }
 
 function fail(e) {

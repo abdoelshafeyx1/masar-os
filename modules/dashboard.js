@@ -1,0 +1,170 @@
+// اللوحة الرئيسية: ودجتس قابلة للترتيب والإخفاء (مثل لوحات نوشن)
+import { h, icon, pageHead, openDrawer, actionsRow, input, toast, emptyState } from '../core/ui.js';
+import { state, save, savePrefs, activeProject, find } from '../core/state.js';
+import { setTaskDone, openToday } from '../core/taskops.js';
+import { greeting, fmtDate, num, progress, stepsLeftText, startOfDay, addDays, isToday, relDay, colorOf, money, docTotals, isOverdue, DAY } from '../core/domain.js';
+import { go } from '../core/router.js';
+
+const ALL = {
+  focus: 'أين توقفت؟', today: 'أولويات اليوم', week: 'الأسبوع القادم', upcoming: 'متأخر وقريب',
+  projects: 'المشاريع', stats: 'إحصاءات', finance: 'الرادار المالي (العمل الحر)',
+};
+const cfg = () => {
+  const d = state.prefs.dashboard || {};
+  const known = Object.keys(ALL);
+  const order = [...(d.order || []).filter((k) => known.includes(k)), ...known.filter((k) => !(d.order || []).includes(k))];
+  return { order, hidden: d.hidden || [] };
+};
+
+function widget(title, ic, body, action) {
+  return h('section', { class: 'card widget', 'aria-label': title },
+    h('div', { class: 'card-head' }, h('h3', { class: 'row', style: { gap: '8px' } }, icon(ic, 18), title), action || null), body);
+}
+const link = (label, hash) => h('a', { class: 'btn btn-ghost btn-sm', href: hash }, label, icon('chevl', 14));
+
+/* ---------- ودجتس ---------- */
+function wFocus() {
+  const p = activeProject();
+  if (!p) return widget('أين توقفت؟', 'target', emptyState('مفيش مشروع نشط', 'اختار مشروع واحد تشتغل عليه.', h('a', { class: 'btn btn-primary btn-sm', href: '#/projects' }, 'المشاريع'), 'folder'));
+  const pr = progress(p);
+  return h('section', { class: 'card widget hero-focus', style: { '--pc': colorOf(p) }, 'aria-label': 'أين توقفت' },
+    h('div', { class: 'card-head' }, h('span', { class: 'pill', style: { '--pc': colorOf(p) } }, p.emoji || '📁', ' ', p.name), link('افتح المشروع', '#/projects')),
+    h('div', { class: 'resume stack-sm' },
+      p.lastDone ? h('p', null, h('span', { class: 'muted' }, 'آخر ما أنجزته: '), p.lastDone) : null,
+      h('p', null, h('strong', null, 'الخطوة القادمة: '), p.nextStep || 'اكتب أصغر خطوة ممكنة.')),
+    pr.total ? h('div', { style: { marginTop: 'var(--s2)' } }, h('div', { class: 'progress', style: { '--pc': colorOf(p) } }, h('i', { style: { width: pr.pct + '%' } })),
+      h('p', { class: 'muted small', style: { marginTop: '6px' } }, pr.left ? `${num(pr.pct)}% · ${stepsLeftText(pr.left)}` : 'كل الخطوات خلصت')) : null,
+    h('button', { class: 'btn btn-primary sp-top', type: 'button', onClick: () => import('./focus.js').then((m) => m.startFocus({ projectId: p.id, minutes: 2 })) }, icon('play', 18), 'ابدأ دقيقتين بس'));
+}
+
+function wToday() {
+  const open = openToday();
+  const done = state.tasks.filter((t) => t.today && t.done && isToday(t.doneAt));
+  const rows = [...open, ...done].slice(0, 6);
+  return widget('أولويات اليوم', 'sun', rows.length ? h('div', null, rows.map((t) => h('div', { class: 'task-row' + (t.done ? ' done' : '') },
+    h('button', { class: 'check', type: 'button', 'aria-pressed': String(!!t.done), 'aria-label': 'تم', onClick: () => setTaskDone(t, !t.done) }, icon('check', 16)),
+    h('span', { class: 'task-text' }, t.text)))) : emptyState('يوم فاضي', 'اختار ٣ لـ ٥ أولويات.', null, 'sun'),
+  h('span', { class: 'badge' }, `${num(open.length)} / ٥`));
+}
+
+function wWeek() {
+  const t0 = startOfDay();
+  const days = Array.from({ length: 7 }, (_, i) => addDays(t0, i));
+  const wd = new Intl.DateTimeFormat('ar-EG', { weekday: 'short' });
+  const cell = (ts) => {
+    const tasks = state.tasks.filter((t) => t.due && !t.done && startOfDay(t.due) === ts);
+    const invs = state.prefs.freelance ? state.invoices.filter((d) => d.type === 'invoice' && d.status === 'sent' && d.dueAt && startOfDay(d.dueAt) === ts).length : 0;
+    const n = tasks.length + invs;
+    return h('button', { class: 'wk-day' + (ts === t0 ? ' today' : ''), type: 'button', 'aria-label': `${fmtDate(ts)}: ${n} عنصر`, onClick: () => import('./tasks.js').then((m) => m.dayDrawer(ts)) },
+      h('span', { class: 'wk-name' }, wd.format(ts)), h('span', { class: 'wk-num num' }, num(new Date(ts).getDate())),
+      h('span', { class: 'wk-count' + (n ? ' on' : '') }, n ? num(n) : '·'));
+  };
+  return widget('الأسبوع القادم', 'calendar', h('div', { class: 'wk' }, days.map(cell)), link('التقويم', '#/tasks'));
+}
+
+function wUpcoming() {
+  const t0 = startOfDay();
+  const list = state.tasks.filter((t) => !t.done && t.due && t.due <= addDays(t0, 3)).sort((a, b) => a.due - b.due).slice(0, 6);
+  return widget('متأخر وقريب', 'timer', list.length ? h('div', null, list.map((t) => {
+    const late = t.due < t0, p = t.projectId ? find('projects', t.projectId) : null;
+    return h('div', { class: 'list-row', style: { padding: '10px 0' } },
+      h('span', { class: 'col-dot', style: { background: p ? colorOf(p) : 'var(--line)' } }),
+      h('button', { class: 'cell-link grow', type: 'button', onClick: () => import('./tasks.js').then((m) => m.taskDrawer(t)) }, t.text),
+      h('span', { class: 'badge ' + (late ? 'danger' : 'mute') }, relDay(t.due)));
+  })) : h('p', { class: 'muted' }, 'مفيش مهام متأخرة أو مستحقة خلال ٣ أيام.'), link('كل المهام', '#/tasks'));
+}
+
+function wProjects() {
+  const list = state.projects.filter((p) => p.status === 'active' || p.status === 'waiting').sort((a, b) => (a.status === 'active' ? -1 : 1) - (b.status === 'active' ? -1 : 1)).slice(0, 5);
+  return widget('المشاريع', 'folder', list.length ? h('div', null, list.map((p) => {
+    const pr = progress(p);
+    return h('div', { class: 'list-row', style: { padding: '10px 0' } },
+      h('span', { class: 'pill', style: { '--pc': colorOf(p) } }, p.emoji || '📁'),
+      h('div', { class: 'grow' }, h('strong', null, p.name), pr.total ? h('div', { class: 'progress', style: { '--pc': colorOf(p), marginTop: '6px' } }, h('i', { style: { width: pr.pct + '%' } })) : null),
+      h('span', { class: 'badge ' + (p.status === 'active' ? '' : 'mute') }, p.status === 'active' ? 'نشط' : 'انتظار'));
+  })) : emptyState('مفيش مشاريع', null, null, 'folder'), link('كل المشاريع', '#/projects'));
+}
+
+function wStats() {
+  const wk = startOfDay() - 6 * DAY;
+  const mins = Math.round(state.sessions.filter((s) => s.at >= wk).reduce((a, s) => a + (s.minutes || 0), 0));
+  const done = state.tasks.filter((t) => t.done && t.doneAt >= wk).length;
+  const stat = (l, v, cls = '') => h('div', { class: 'stat ' + cls }, h('div', { class: 'stat-l' }, l), h('div', { class: 'stat-v num' }, v));
+  return widget('إحصاءات ٧ أيام', 'sparkle', h('div', { class: 'stat-grid', style: { gridTemplateColumns: 'repeat(auto-fit,minmax(120px,1fr))' } },
+    stat('دقائق التركيز', num(mins), 'good'), stat('مهام منجزة', num(done)), stat('في الصندوق', num(state.inbox.length))));
+}
+
+function wFinance() {
+  if (!state.prefs.freelance) return null;
+  const out = {};
+  state.invoices.filter((d) => d.type === 'invoice' && d.status === 'sent').forEach((d) => { out[d.currency] = (out[d.currency] || 0) + docTotals(d).total; });
+  const late = state.invoices.filter(isOverdue).length;
+  const cur = Object.keys(out);
+  return widget('الرادار المالي', 'wallet', cur.length ? h('div', { class: 'stack-sm' },
+    cur.map((c) => h('div', { class: 'row between' }, h('span', { class: 'muted' }, `ليك بره (${c})`), h('strong', { class: 'num' }, money(out[c], c)))),
+    late ? h('span', { class: 'badge warn' }, `${num(late)} فاتورة متأخرة`) : null) : h('p', { class: 'muted' }, 'مفيش فواتير مستنّية دفع.'), link('المالية', '#/finance'));
+}
+
+const RENDER = { focus: wFocus, today: wToday, week: wWeek, upcoming: wUpcoming, projects: wProjects, stats: wStats, finance: wFinance };
+
+/* ---------- تخصيص ---------- */
+function customize() {
+  openDrawer({
+    title: 'تخصيص اللوحة',
+    build: (ctx) => {
+      const c = cfg();
+      const order = [...c.order], hidden = new Set(c.hidden);
+      const box = h('div', null);
+      const paint = () => {
+        while (box.firstChild) box.removeChild(box.firstChild);
+        order.forEach((k, i) => box.appendChild(h('div', { class: 'list-row', style: { padding: '8px 0' } },
+          h('button', { class: 'icon-btn', type: 'button', 'aria-label': hidden.has(k) ? 'إظهار' : 'إخفاء', 'aria-pressed': String(!hidden.has(k)), onClick: () => { hidden.has(k) ? hidden.delete(k) : hidden.add(k); paint(); } }, icon('eye', 18)),
+          h('span', { class: 'grow', style: { opacity: hidden.has(k) ? 0.45 : 1 } }, ALL[k]),
+          h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'لأعلى', disabled: i === 0, onClick: () => { [order[i - 1], order[i]] = [order[i], order[i - 1]]; paint(); } }, icon('up', 16)),
+          h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'لأسفل', disabled: i === order.length - 1, onClick: () => { [order[i + 1], order[i]] = [order[i], order[i + 1]]; paint(); } }, icon('down', 16)))));
+      };
+      paint();
+      return h('div', { class: 'stack' }, h('p', { class: 'muted small' }, 'رتّب الودجتس وأخفِ اللي مش محتاجه.'), box,
+        actionsRow(h('button', { class: 'btn btn-primary', type: 'button', onClick: async () => { await savePrefs({ dashboard: { order, hidden: [...hidden] } }); ctx.close(); toast('اتحفظ ترتيب اللوحة'); } }, icon('check', 18), 'حفظ'),
+          h('button', { class: 'btn', type: 'button', onClick: ctx.close }, 'إلغاء')));
+    },
+  });
+}
+
+/* ---------- الصفحة ---------- */
+export function render(view) {
+  const name = state.prefs.name ? `، ${state.prefs.name}` : '';
+  const quick = input({ placeholder: 'أضف مهمة سريعة لليوم… ثم Enter', maxlength: 160, 'aria-label': 'إضافة سريعة' });
+  quick.addEventListener('keydown', async (e) => {
+    if (e.key !== 'Enter') return;
+    e.preventDefault();
+    const text = quick.value.trim();
+    if (!text) return;
+    quick.value = '';
+    const room = openToday().length < 5;
+    await save('tasks', { text, status: 'todo', done: false, priority: 'med', tags: [], due: startOfDay(), today: room });
+    if (!room) toast('اتضافت للمهام بتاريخ اليوم. أولويات اليوم ممتلئة.');
+  });
+
+  view.appendChild(h('section', { class: 'hero' },
+    h('div', { class: 'row between', style: { alignItems: 'flex-start' } },
+      h('div', null, h('h1', null, `${greeting()}${name}`), h('p', { class: 'muted' }, fmtDate(Date.now()))),
+      h('button', { class: 'btn btn-sm btn-ghost', type: 'button', onClick: customize }, icon('sliders', 16), 'تخصيص')),
+    h('div', { class: 'sp-top' }, quick)));
+
+  const c = cfg();
+  const grid = h('div', { class: 'dash-grid' });
+  const FULL = new Set(['focus', 'week', 'stats']);
+  let pending = null;                      // ودجت نصف عرض ينتظر شريكه حتى لا تبقى فجوات
+  c.order.filter((k) => !c.hidden.includes(k)).forEach((k) => {
+    const el = RENDER[k]?.();
+    if (!el) return;
+    el.classList.add('w-' + k);
+    if (FULL.has(k)) { if (pending) { pending.classList.add('w-full'); pending = null; } el.classList.add('w-full'); }
+    else if (pending) pending = null;
+    else pending = el;
+    grid.appendChild(el);
+  });
+  if (pending) pending.classList.add('w-full');
+  view.appendChild(grid);
+}

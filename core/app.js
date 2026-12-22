@@ -6,7 +6,7 @@ import { renderPortal } from './portal.js';
 import { DAY } from './domain.js';
 
 const root = document.getElementById('masar-root') || document.body;
-const PRIMARY = ['today', 'projects', 'inbox', 'focus'];
+const PRIMARY = ['home', 'tasks', 'projects', 'focus'];
 let navEl, bottomEl, view;
 
 function applyTheme(theme) {

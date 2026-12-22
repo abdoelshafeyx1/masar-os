@@ -116,3 +116,33 @@ export function contractText(lang, { studio, client, project, total, currency, f
     '7. الإنهاء: يجوز لأي طرف إنهاء الاتفاق بإشعار كتابي، ويُستحق للمنفّذ مقابل ما أُنجز حتى تاريخه.',
   ].join('\n');
 }
+
+/* ---------- إضافات v1.1: مهام متقدمة، ألوان، تواريخ ---------- */
+export const PROJECT_COLORS = ['teal', 'amber', 'blue', 'rose', 'violet', 'slate'];
+export const PROJECT_EMOJIS = ['📁', '🚀', '🎨', '💻', '📚', '🛒', '📣', '🧾', '🏠', '🎯', '✍️', '🎬'];
+export const STATUSES = [['todo', 'للعمل'], ['doing', 'قيد التنفيذ'], ['done', 'تم']];
+export const PRIORITIES = [['high', 'عالية'], ['med', 'متوسطة'], ['low', 'منخفضة']];
+export const REPEATS = [['', 'بدون تكرار'], ['daily', 'يومي'], ['weekly', 'أسبوعي'], ['monthly', 'شهري']];
+
+export const colorOf = (p) => `var(--c-${p?.color || 'slate'})`;
+export const toInputDate = (ts) => {
+  if (!ts) return '';
+  const d = new Date(ts);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+};
+export const fromInputDate = (s) => {
+  if (!s) return null;
+  const [y, m, d] = s.split('-').map(Number);
+  return new Date(y, m - 1, d).getTime();
+};
+export const addDays = (ts, n) => { const d = new Date(ts); d.setDate(d.getDate() + n); d.setHours(0, 0, 0, 0); return d.getTime(); };
+export const addMonths = (ts, n) => { const d = new Date(ts); d.setMonth(d.getMonth() + n); return d.getTime(); };
+export const sameDay = (a, b) => startOfDay(a) === startOfDay(b);
+export function relDay(ts) {
+  if (!ts) return '';
+  const diff = Math.round((startOfDay(ts) - startOfDay()) / DAY);
+  if (diff === 0) return 'اليوم';
+  if (diff === 1) return 'غدًا';
+  if (diff === -1) return 'أمس';
+  return new Intl.DateTimeFormat('ar-EG', { day: 'numeric', month: 'short' }).format(ts);
+}

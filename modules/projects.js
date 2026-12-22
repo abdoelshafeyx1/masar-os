@@ -1,7 +1,8 @@
 // المشاريع: مشروع واحد نشط + ملاحظة الاستئناف + رف المشاريع
 import { h, icon, pageHead, emptyState, toast, undoToast, openDrawer, actionsRow, field, input, textarea, select, badge } from '../core/ui.js';
 import { state, save, remove, emit, uid, activeProject, find } from '../core/state.js';
-import { progress, stepsLeftText, revInfo, num, fmtDate, money, CURRENCIES } from '../core/domain.js';
+import { progress, stepsLeftText, revInfo, num, fmtDate, money, CURRENCIES, PROJECT_COLORS, PROJECT_EMOJIS, colorOf } from '../core/domain.js';
+import { allTemplates, saveProjectAsTemplate, stepsFromTemplate } from '../core/templates.js';
 
 let shelfTab = 'waiting';
 const STATUS_LABEL = { active: 'نشط', waiting: 'في الانتظار', done: 'مكتمل', dropped: 'متخلّى عنه بوعي' };
@@ -51,17 +52,37 @@ export function projectDrawer(p, opts = {}) {
       const free = input({ type: 'number', min: 0, max: 50, value: p?.freeRevs ?? 2 });
       const rp = input({ type: 'number', min: 0, step: 'any', value: p?.revPrice ?? '', inputmode: 'decimal', placeholder: '0' });
       const start = h('input', { type: 'checkbox', checked: isNew && !activeProject() });
+      let color = p?.color || PROJECT_COLORS[state.projects.length % PROJECT_COLORS.length];
+      let emoji = p?.emoji || '📁';
+      let tpl = null;
+      const colorRow = h('div', { class: 'chips', role: 'group', 'aria-label': 'اللون' });
+      const emojiRow = h('div', { class: 'chips', role: 'group', 'aria-label': 'الأيقونة' });
+      const paintLook = () => {
+        while (colorRow.firstChild) colorRow.removeChild(colorRow.firstChild);
+        while (emojiRow.firstChild) emojiRow.removeChild(emojiRow.firstChild);
+        PROJECT_COLORS.forEach((c) => colorRow.appendChild(h('button', { class: 'swatch', type: 'button', 'aria-label': c, 'aria-pressed': String(color === c), style: { '--pc': `var(--c-${c})` }, onClick: () => { color = c; paintLook(); } })));
+        PROJECT_EMOJIS.forEach((em) => emojiRow.appendChild(h('button', { class: 'chip emoji', type: 'button', 'aria-pressed': String(emoji === em), onClick: () => { emoji = em; paintLook(); } }, em)));
+      };
+      paintLook();
+      const tplSel = select([['', '— مشروع فاضي —'], ...allTemplates().map((t) => [t.id, `${t.emoji} ${t.name} (${t.steps.length} خطوة)`])], { value: '' });
+      tplSel.addEventListener('change', () => {
+        tpl = allTemplates().find((t) => t.id === tplSel.value) || null;
+        if (tpl) { if (!name.value.trim()) name.value = tpl.name; done.value = tpl.doneMeans || done.value; color = tpl.color || color; emoji = tpl.emoji || emoji; paintLook(); }
+      });
       const form = h('form', { class: 'form', onSubmit: async (e) => {
         e.preventDefault();
         const data = p || { status: 'waiting', steps: [], revisions: [] };
-        Object.assign(data, { name: name.value.trim(), doneMeans: done.value.trim(), nextStep: next.value.trim() });
+        Object.assign(data, { name: name.value.trim(), doneMeans: done.value.trim(), nextStep: next.value.trim(), color, emoji });
+        if (isNew && tpl) { data.steps = stepsFromTemplate(tpl); if (!data.nextStep) data.nextStep = tpl.steps[0]; }
         if (fl) Object.assign(data, { clientId: clientSel.value || null, price: Number(price.value) || 0, currency: cur.value, freeRevs: Number(free.value) || 0, revPrice: Number(rp.value) || 0 });
         if (!data.name) return;
         const saved = await save('projects', data);
         if (isNew && start.checked) await activate(saved); else toast(isNew ? 'اتضاف على الرف' : 'اتحفظت التعديلات');
         ctx.close();
       } },
+        isNew ? field('ابدأ من قالب', tplSel, 'يعبّي الخطوات ومعنى انتهى تلقائياً') : null,
         field('اسم المشروع', name),
+        h('div', { class: 'stack-sm' }, h('span', { class: 'field-label' }, 'اللون والأيقونة'), colorRow, emojiRow),
         field('معنى انتهى', done, 'جملة واحدة واضحة تحدد خط النهاية'),
         field('الخطوة القادمة', next),
         fl ? h('div', { class: 'stack' },
@@ -121,9 +142,9 @@ function activeCard(p) {
   const info = revInfo(p);
   const near = pr.total > 0 && pr.pct >= 70 && pr.left > 0;
 
-  return h('section', { class: 'card stack', 'aria-label': 'المشروع النشط' },
+  return h('section', { class: 'card stack proj-card', style: { '--pc': colorOf(p) }, 'aria-label': 'المشروع النشط' },
     h('div', { class: 'card-head', style: { marginBottom: 0 } },
-      h('div', null, h('span', { class: 'badge' }, 'المشروع النشط'), h('h2', { style: { marginTop: '6px' } }, p.name),
+      h('div', null, h('span', { class: 'pill', style: { '--pc': colorOf(p) } }, 'المشروع النشط'), h('h2', { style: { marginTop: '6px' } }, p.emoji || '📁', ' ', p.name),
         client ? h('p', { class: 'muted small' }, client.name) : null),
       h('div', { class: 'row' },
         h('button', { class: 'btn btn-primary', type: 'button', onClick: () => import('./focus.js').then((m) => m.startFocus({ projectId: p.id, minutes: 2 })) }, icon('play', 18), 'ابدأ تركيز'),
@@ -160,7 +181,8 @@ function activeCard(p) {
     h('div', { class: 'row' },
       h('button', { class: 'btn', type: 'button', onClick: () => setStatus(p, 'waiting') }, 'علّق المشروع'),
       h('button', { class: 'btn btn-soft', type: 'button', onClick: () => setStatus(p, 'done') }, icon('check', 18), 'أنجزته'),
-      h('button', { class: 'btn btn-ghost', type: 'button', onClick: () => setStatus(p, 'dropped') }, 'تخلّى عنه بوعي')));
+      h('button', { class: 'btn btn-ghost', type: 'button', onClick: () => setStatus(p, 'dropped') }, 'تخلّى عنه بوعي'),
+      h('button', { class: 'btn btn-ghost', type: 'button', onClick: async () => { await saveProjectAsTemplate(p); toast('اتحفظ كقالب. هتلاقيه في «ابدأ من قالب»'); } }, icon('layout', 16), 'احفظ كقالب')));
 }
 
 /* ---------- الرف ---------- */
@@ -179,7 +201,7 @@ function shelf() {
         const when = p.status === 'done' ? `اكتمل ${fmtDate(p.doneAt)}` : p.status === 'dropped' ? `اتخذت قرار بالتخلّي ${fmtDate(p.droppedAt)}. مفيش فشل هنا.` : '';
         return h('div', { class: 'list-row' },
           h('div', { class: 'grow' },
-            h('strong', null, p.name),
+            h('strong', null, (p.emoji || '📁') + ' ' + p.name),
             p.nextStep && p.status !== 'done' ? h('p', { class: 'muted small' }, 'الخطوة القادمة: ', p.nextStep) : null,
             p.lastDone ? h('p', { class: 'muted small' }, 'آخر ما تم: ', p.lastDone) : null,
             when ? h('p', { class: 'muted tiny' }, when) : null,

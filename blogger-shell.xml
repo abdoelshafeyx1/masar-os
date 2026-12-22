@@ -21,7 +21,7 @@
   //<![CDATA[
   var MASAR_CONFIG = {
     repo: 'abdoelshafeyx1/masar-os',  // ← اسم المستخدم/اسم الريبو على GitHub
-    version: 'v1.0.0'      // ← tag الإصدار (لا تستخدم main أبداً: الـ CDN يخزّن الملفات طويلاً)
+    version: 'v1.1.0'      // ← tag الإصدار (لا تستخدم main أبداً: الـ CDN يخزّن الملفات طويلاً)
   };
   // يمنع وميض الثيم قبل تحميل التطبيق
   try { var t = localStorage.getItem('masar-theme'); if (t) document.documentElement.setAttribute('data-theme', t); else if (matchMedia('(prefers-color-scheme: dark)').matches) document.documentElement.setAttribute('data-theme', 'dark'); } catch (e) {}

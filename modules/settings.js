@@ -3,6 +3,7 @@ import { h, icon, pageHead, toast, openDrawer, actionsRow, field, input, textare
 import { state, savePrefs, clearDemo, resetAll, exportBackup, importBackup, markBackup } from '../core/state.js';
 import { CURRENCIES, fmtDate } from '../core/domain.js';
 import { isPersistent } from '../core/db.js';
+import { deleteTemplate } from '../core/templates.js';
 
 export async function backupNow() {
   const data = await exportBackup();
@@ -93,6 +94,13 @@ export function render(view) {
     h('label', { class: 'check-line' }, fl, h('span', null, h('strong', null, 'وضع العمل الحر'), h('span', { class: 'muted small' }, ' — عملاء، تسعير، فواتير، عقود، ورادار مالي')))));
 
   if (p.freelance) stack.appendChild(identityCard());
+
+  if ((p.templates || []).length) {
+    stack.appendChild(h('section', { class: 'card stack-sm' }, h('h2', null, 'قوالبي'),
+      p.templates.map((t) => h('div', { class: 'list-row', style: { padding: '8px 0' } },
+        h('span', { class: 'grow' }, `${t.emoji || '📁'} ${t.name}`, h('span', { class: 'muted small' }, ` · ${t.steps.length} خطوة`)),
+        h('button', { class: 'icon-btn danger', type: 'button', 'aria-label': 'حذف القالب', onClick: async () => { await deleteTemplate(t.id); toast('اتحذف القالب'); } }, icon('trash', 18))))));
+  }
 
   const stor = h('span', { class: 'badge' }, isPersistent() ? 'IndexedDB' : 'مؤقت (الذاكرة)');
   const persisted = h('span', { class: 'badge mute' }, '…');

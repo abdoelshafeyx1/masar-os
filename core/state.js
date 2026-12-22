@@ -14,6 +14,9 @@ export const DEFAULT_PREFS = {
   id: 'prefs', theme: 'light', freelance: false, demo: false, name: '',
   createdAt: 0, lastBackup: 0, backupNagAt: 0, seq: {}, rates: {},
   brownOn: true, brownVol: 0.5,
+  views: { tasks: { view: 'board', status: 'all', project: '', priority: '', tag: '', sort: 'due', dir: 1 } },
+  dashboard: { order: ['focus', 'today', 'upcoming', 'week', 'projects', 'finance', 'stats'], hidden: [] },
+  templates: [],
   identity: { studio: '', phone: '', email: '', payLink: '', currency: 'EGP', payments: [], logo: '', signature: '' },
 };
 
@@ -103,7 +106,7 @@ async function seedDemo() {
   state.clients.push(c1, c2);
 
   const p1 = mk({
-    name: 'موقع معرض الأثاث', status: 'active', clientId: c1.id, price: 6000, currency: 'EGP', freeRevs: 2, revPrice: 300,
+    name: 'موقع معرض الأثاث', status: 'active', color: 'teal', emoji: '🚀', clientId: c1.id, price: 6000, currency: 'EGP', freeRevs: 2, revPrice: 300,
     goal: 'تصميم صفحة المنتجات',
     doneMeans: 'الصفحة تتفتح كويس على الموبايل ويقدر العميل يطلب منها',
     lastDone: 'خلّصت تصميم الهيدر والقائمة الرئيسية',
@@ -112,20 +115,27 @@ async function seedDemo() {
     revisions: [{ id: uid(), text: 'تغيير لون الأزرار', date: now - 2 * DAY, price: 0 }],
   });
   const p2 = mk({
-    name: 'تعلّم React', status: 'waiting', goal: '', doneMeans: 'أبني تطبيق مهام صغير لوحدي',
+    name: 'تعلّم React', status: 'waiting', color: 'violet', emoji: '📚', goal: '', doneMeans: 'أبني تطبيق مهام صغير لوحدي',
     lastDone: 'خلّصت درس الـ components', nextStep: 'ابدأ بدرس useState',
     steps: steps([['components', true], ['useState', false], ['useEffect', false]]),
   });
   const p3 = mk({
-    name: 'شعار مطعم الأصيل', status: 'done', clientId: c2.id, price: 200, currency: 'USD', freeRevs: 3, revPrice: 25,
+    name: 'شعار مطعم الأصيل', status: 'done', color: 'rose', emoji: '🎨', clientId: c2.id, price: 200, currency: 'USD', freeRevs: 3, revPrice: 25,
     doneMeans: 'ملفات الشعار النهائية', lastDone: 'سلّمت الملفات', nextStep: '', steps: steps([['مسودات', true], ['النسخة النهائية', true]]), revisions: [], doneAt: now - 9 * DAY,
   });
   state.projects.push(p1, p2, p3);
 
+  const day = (n) => { const d = new Date(now + n * DAY); d.setHours(0, 0, 0, 0); return d.getTime(); };
+  const tk = (o) => mk({ done: false, status: 'todo', priority: 'med', tags: [], today: false, ...o });
   state.tasks.push(
-    mk({ text: 'رد على رسائل العميل', today: true, done: false }),
-    mk({ text: 'نموذج الطلب', today: true, done: false, projectId: p1.id, stepId: p1.steps[5].id }),
-    mk({ text: 'شرب مياه وحركة 5 دقايق', today: true, done: true, doneAt: now }),
+    tk({ text: 'رد على رسائل العميل', today: true, due: day(0), priority: 'high', tags: ['عملاء'] }),
+    tk({ text: 'نموذج الطلب', today: true, status: 'doing', due: day(1), projectId: p1.id, stepId: p1.steps[5].id, tags: ['تنفيذ'] }),
+    tk({ text: 'شرب مياه وحركة 5 دقايق', today: true, done: true, status: 'done', doneAt: now, due: day(0), priority: 'low' }),
+    tk({ text: 'اختبار الموقع على الموبايل', projectId: p1.id, stepId: p1.steps[6].id, due: day(3), priority: 'high', tags: ['جودة'] }),
+    tk({ text: 'مراجعة الحسابات الأسبوعية', due: day(-1), repeat: 'weekly', priority: 'med', tags: ['مالية'] }),
+    tk({ text: 'تجديد دومين المعرض', due: day(6), tags: ['إدارة'] }),
+    tk({ text: 'درس useState', projectId: p2.id, due: day(2), priority: 'low', tags: ['تعلّم'] }),
+    tk({ text: 'تصور فكرة الوضع الليلي', status: 'doing', projectId: p1.id }),
   );
   state.inbox.push(
     mk({ text: 'فكرة: إضافة وضع ليلي للموقع' }),

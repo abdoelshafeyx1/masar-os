@@ -3,6 +3,7 @@ import { h, icon, pageHead, emptyState, toast, undoToast, input } from '../core/
 import { state, save, remove, activeProject, find } from '../core/state.js';
 import { greeting, isToday, num, fmtDate, progress, stepsLeftText } from '../core/domain.js';
 import { go } from '../core/router.js';
+import { setTaskDone } from '../core/taskops.js';
 
 const MAX_OPEN = 5;
 const openTasks = () => state.tasks.filter((t) => t.today && !t.done);
@@ -11,20 +12,11 @@ export async function addTodayTask(text, extra = {}) {
   text = (text || '').trim();
   if (!text) return;
   if (openTasks().length >= MAX_OPEN) { toast('اليوم ممتلئ (٥ أولويات). خلّص حاجة الأول أو أجّل واحدة.'); return false; }
-  await save('tasks', { text, today: true, done: false, ...extra });
+  await save('tasks', { text, today: true, done: false, status: 'todo', priority: 'med', tags: [], ...extra });
   return true;
 }
 
-async function toggle(t) {
-  t.done = !t.done;
-  t.doneAt = t.done ? Date.now() : null;
-  if (t.stepId && t.projectId) {
-    const p = find('projects', t.projectId);
-    const s = p?.steps.find((x) => x.id === t.stepId);
-    if (s) { s.done = t.done; await save('projects', p, { silent: true }); }
-  }
-  await save('tasks', t);
-}
+const toggle = (t) => setTaskDone(t, !t.done);
 
 async function drop(t) {
   const item = await remove('tasks', t.id);
