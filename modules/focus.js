@@ -21,11 +21,12 @@ function ringSvg() {
   return { svg, fg };
 }
 
-export function startFocus({ projectId = null, minutes = 2, noise } = {}) {
+export function startFocus({ projectId = null, subjectId = null, minutes = 2, noise } = {}) {
   if (ov) return;
   const prefs = state.prefs;
   const useNoise = noise ?? prefs.brownOn;
   const proj = projectId ? find('projects', projectId) : null;
+  const subj = subjectId ? find('subjects', subjectId) : null;
   const s = { total: minutes * 60000, left: minutes * 60000, last: performance.now(), paused: false, ended: false, banked: 0, wake: null, timer: 0, oldTitle: document.title };
   ov = s;
 
@@ -35,7 +36,7 @@ export function startFocus({ projectId = null, minutes = 2, noise } = {}) {
   const pauseBtn = h('button', { class: 'btn', type: 'button', onClick: () => togglePause() }, icon('pause', 18), 'إيقاف مؤقت');
   const noiseBtn = h('button', { class: 'btn', type: 'button', 'aria-pressed': 'false', onClick: () => toggleNoise() }, icon('volume', 18), 'ضوضاء بنية');
   const stage = h('div', { class: 'focus-center' },
-    proj ? h('p', { class: 'focus-proj' }, proj.name) : h('p', { class: 'focus-proj' }, 'جلسة تركيز'),
+    proj || subj ? h('p', { class: 'focus-proj' }, subj ? `${subj.emoji || '📚'} ${subj.name}` : proj.name) : h('p', { class: 'focus-proj' }, 'جلسة تركيز'),
     h('div', { class: 'ring-wrap', role: 'timer' }, svg, time),
     hint,
     h('div', { class: 'row', style: { justifyContent: 'center', marginTop: 'var(--s2)' } }, pauseBtn, noiseBtn));
@@ -88,7 +89,7 @@ export function startFocus({ projectId = null, minutes = 2, noise } = {}) {
     if (auto) audio.chime();
     const ms = elapsedMs();
     const mins = Math.round((ms / 60000) * 10) / 10;
-    if (ms >= 30000) await save('sessions', { projectId: proj?.id || null, minutes: mins, at: Date.now() }, { silent: true });
+    if (ms >= 30000) await save('sessions', { projectId: proj?.id || null, subjectId: subj?.id || null, minutes: mins, at: Date.now() }, { silent: true });
     showEnd(auto, mins);
   }
 

@@ -26,7 +26,7 @@ python3 -m http.server 8080      # ثم افتح http://localhost:8080
    ```
 3. افتح `blogger-shell.xml` وعدّل `MASAR_CONFIG` في الأعلى:
    ```js
-   repo: 'abdoelshafeyx1/masar-os',   version: 'v1.4.0'
+   repo: 'abdoelshafeyx1/masar-os',   version: 'v1.5.0'
    ```
 4. بلوجر ← القالب ← **تعديل HTML** ← امسح المحتوى والصق الملف كاملاً ← حفظ.
 5. أنشئ بعض المقالات: ستظهر في صفحات المقال بالشريط الأخضر، وصفحتك الرئيسية تعرض التطبيق.

@@ -7,11 +7,12 @@ import { go } from '../core/router.js';
 import { toggleDay, streak, isDone, scheduled } from '../core/habitops.js';
 import { goalProgress } from '../core/goalops.js';
 import { sortNotes, excerpt } from '../core/noteops.js';
+import { dueCards, newCards, upcomingExams, examUrgency, todayPlan, NEW_PER_DAY } from '../core/studyops.js';
 import { period, periodLabel, findReview, stats as reviewStats, reviewStreak } from '../core/reviewops.js';
 
 const ALL = {
   focus: 'أين توقفت؟', today: 'أولويات اليوم', week: 'الأسبوع القادم', upcoming: 'متأخر وقريب',
-  habits: 'عادات اليوم', goals: 'الأهداف', notes: 'آخر الملاحظات', review: 'مراجعة الأسبوع',
+  habits: 'عادات اليوم', goals: 'الأهداف', notes: 'آخر الملاحظات', review: 'مراجعة الأسبوع', study: 'المذاكرة',
   projects: 'المشاريع', stats: 'إحصاءات', finance: 'الرادار المالي (العمل الحر)',
 };
 const cfg = () => {
@@ -152,7 +153,17 @@ function wReview() {
   return widget('مراجعة الأسبوع', 'repeat', body, link('الكل', '#/reviews'));
 }
 
-const RENDER = { review: wReview, notes: wNotes, habits: wHabits, goals: wGoals, focus: wFocus, today: wToday, week: wWeek, upcoming: wUpcoming, projects: wProjects, stats: wStats, finance: wFinance };
+function wStudy() {
+  const exams = upcomingExams().slice(0, 3), due = dueCards().length + Math.min(newCards().length, NEW_PER_DAY), plan = todayPlan()[0];
+  const open = (fn) => import('./study.js').then((m) => m[fn]());
+  return widget('المذاكرة', 'book', state.subjects.length ? h('div', { class: 'stack-sm' },
+    exams.length ? exams.map(({ s, e, days }) => h('div', { class: 'row between', style: { flexWrap: 'nowrap' } }, h('span', null, `${s.emoji || '📚'} ${s.name}`), h('span', { class: 'badge ' + examUrgency(days) }, days === 0 ? 'النهارده' : `${num(days)} يوم`))) : h('p', { class: 'muted small' }, 'مفيش امتحانات قادمة.'),
+    plan ? h('p', { class: 'muted small' }, `النهارده في ${plan.s.name}: ${plan.topics.map((t) => t.text).join(' · ')}`) : null,
+    h('div', { class: 'row' }, h('button', { class: 'btn btn-sm ' + (due ? 'btn-primary' : ''), type: 'button', disabled: !due, onClick: () => open('startReview') }, due ? `راجع ${num(due)} بطاقة` : 'مفيش بطاقات مستحقة')))
+    : emptyState('مفيش مواد', 'أضف مادة وامتحاناتها.', link('مادة جديدة', '#/study'), 'book'), link('الكل', '#/study'));
+}
+
+const RENDER = { study: wStudy, review: wReview, notes: wNotes, habits: wHabits, goals: wGoals, focus: wFocus, today: wToday, week: wWeek, upcoming: wUpcoming, projects: wProjects, stats: wStats, finance: wFinance };
 
 /* ---------- تخصيص ---------- */
 function customize() {

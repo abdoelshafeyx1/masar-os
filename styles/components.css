@@ -454,3 +454,27 @@ body.no-scroll-print { overflow: visible; }
 .delta { font-size: 12px; font-weight: 700; margin-inline-start: 8px; }
 .delta.up { color: var(--primary); }
 .delta.down { color: var(--c-rose); }
+
+/* ===== v1.5: المذاكرة ===== */
+.plan-row { display: flex; align-items: center; gap: 12px; padding: 12px 0; border-top: 1px solid var(--line); }
+.plan-row:first-of-type { border-top: 0; }
+.plan-ic { font-size: 24px; width: 40px; height: 40px; display: grid; place-items: center; background: var(--soft); border-radius: 12px; flex: none; }
+.grid-2.top { align-items: start; }
+.topics summary { cursor: pointer; color: var(--muted); padding: 4px 0; }
+.rv-study { max-width: 760px; margin-inline: auto; }
+.fcard { min-height: 240px; display: flex; flex-direction: column; justify-content: center; gap: 18px; text-align: center; padding: 28px 20px; border: 1px solid var(--line); border-radius: 20px; background: var(--soft); }
+.fcard-q { font-size: 1.5rem; font-weight: 800; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; }
+.fcard-a { font-size: 1.15rem; line-height: 1.8; padding-top: 18px; border-top: 1px dashed var(--line); color: var(--text); white-space: pre-wrap; overflow-wrap: anywhere; }
+.grade-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.grade-row .btn { flex-direction: column; gap: 2px; height: auto; padding: 10px 6px; }
+.grade-row small { opacity: .7; font-weight: 400; }
+.grade-again { border-color: var(--c-rose); color: var(--c-rose); }
+.grade-hard { border-color: var(--c-amber); color: var(--c-amber); }
+.grade-good { border-color: var(--primary); color: var(--primary); }
+.grade-easy { border-color: var(--c-blue); color: var(--c-blue); }
+.btn-lg { min-height: 52px; font-size: 1.05rem; }
+.grade-row-s { display: flex; align-items: center; gap: 12px; padding: 12px 0; border-top: 1px solid var(--line); border-inline-start: 4px solid var(--pc); padding-inline-start: 12px; }
+.grade-row-s:first-child { border-top: 0; }
+.tc { text-align: end; }
+.danger-t { color: var(--c-rose); }
+@media (max-width: 560px) { .grade-row { grid-template-columns: repeat(2, 1fr); } .fcard-q { font-size: 1.25rem; } }

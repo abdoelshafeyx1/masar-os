@@ -2,8 +2,8 @@
 import * as db from './db.js';
 import { DAY } from './domain.js';
 
-const LISTS = ['projects', 'tasks', 'inbox', 'sessions', 'clients', 'invoices', 'habits', 'goals', 'notes', 'reviews'];
-export const state = { ready: false, prefs: null, projects: [], tasks: [], inbox: [], sessions: [], clients: [], invoices: [], habits: [], goals: [], notes: [], reviews: [] };
+const LISTS = ['projects', 'tasks', 'inbox', 'sessions', 'clients', 'invoices', 'habits', 'goals', 'notes', 'reviews', 'subjects', 'cards'];
+export const state = { ready: false, prefs: null, projects: [], tasks: [], inbox: [], sessions: [], clients: [], invoices: [], habits: [], goals: [], notes: [], reviews: [], subjects: [], cards: [] };
 
 const subs = new Set();
 export const subscribe = (fn) => { subs.add(fn); return () => subs.delete(fn); };
@@ -15,7 +15,7 @@ export const DEFAULT_PREFS = {
   createdAt: 0, lastBackup: 0, backupNagAt: 0, seq: {}, rates: {},
   brownOn: true, brownVol: 0.5,
   views: { tasks: { view: 'board', status: 'all', project: '', priority: '', tag: '', sort: 'due', dir: 1 } },
-  dashboard: { order: ['focus', 'today', 'habits', 'goals', 'notes', 'review', 'upcoming', 'week', 'projects', 'finance', 'stats'], hidden: [] },
+  dashboard: { order: ['focus', 'today', 'habits', 'goals', 'notes', 'review', 'study', 'upcoming', 'week', 'projects', 'finance', 'stats'], hidden: [] },
   templates: [],
   identity: { studio: '', phone: '', email: '', payLink: '', currency: 'EGP', payments: [], logo: '', signature: '' },
 };
@@ -153,6 +153,21 @@ async function seedDemo() {
     mk({ kind: 'week', start: wk(1), end: wk(1) + 7 * DAY, mood: 4, energy: 3, saved: true, wins: 'خلّصت تصميم الهيدر والقائمة\nاتفقت مع العميل على النطاق', hard: 'رسايل العميل قاطعت تركيزي كتير', lesson: 'أقفل الواتساب وقت التركيز', goals: '', next: 'صفحة المنتجات\nكارت المنتج' }),
     mk({ kind: 'week', start: wk(2), end: wk(2) + 7 * DAY, mood: 3, energy: 2, saved: true, wins: 'بدأت المشروع الجديد', hard: 'نمت متأخر أغلب الأسبوع', lesson: 'النوم بيحدد جودة اليوم', goals: '', next: 'تصميم الهيدر' }),
   );
+  const sb1 = mk({ name: 'هندسة البرمجيات', emoji: '💻', color: 'blue', credits: 3, target: 90, instructor: 'د. أحمد', topics: ['مقدمة وعمليات التطوير', 'تحليل المتطلبات', 'التصميم المعماري', 'أنماط التصميم', 'الاختبار', 'إدارة المشاريع'].map((text, i) => ({ id: uid(), text, done: i < 2 })),
+    exams: [{ id: uid(), title: 'ميدتيرم', date: day(-20), weight: 30, score: 24, max: 30 }, { id: uid(), title: 'النهائي', date: day(18), weight: 70, score: null, max: 70 }] });
+  const sb2 = mk({ name: 'قواعد البيانات', emoji: '🗄️', color: 'amber', credits: 3, target: 85, instructor: '', topics: ['النموذج العلائقي', 'SQL أساسيات', 'الربط Joins', 'التطبيع Normalization', 'المعاملات Transactions'].map((text, i) => ({ id: uid(), text, done: i < 1 })),
+    exams: [{ id: uid(), title: 'كويز ٢', date: day(5), weight: 10, score: null, max: 10 }, { id: uid(), title: 'النهائي', date: day(26), weight: 60, score: null, max: 60 }] });
+  state.subjects.push(sb1, sb2);
+  const cd = (sb, f, b, o = {}) => mk({ subjectId: sb.id, front: f, back: b, ease: 2.5, interval: 0, reps: 0, lapses: 0, seen: false, due: 0, ...o });
+  state.cards.push(
+    cd(sb1, 'ما الفرق بين Verification و Validation؟', 'Verification: هل بنينا المنتج صح؟ Validation: هل بنينا المنتج الصح؟', { seen: true, due: day(0), interval: 3, reps: 2, firstSeen: now - 5 * DAY }),
+    cd(sb1, 'اذكر مبدأين من SOLID', 'Single Responsibility و Open/Closed', { seen: true, due: day(-1), interval: 1, reps: 1, firstSeen: now - 3 * DAY }),
+    cd(sb1, 'ما هو نمط Observer؟', 'كائن بيبلّغ مجموعة مشتركين تلقائيًا لما حالته تتغير'),
+    cd(sb2, 'ما الفرق بين INNER JOIN و LEFT JOIN؟', 'INNER: الصفوف المتطابقة فقط. LEFT: كل صفوف اليسار + المتطابق من اليمين', { seen: true, due: day(0), interval: 1, reps: 1, firstSeen: now - 2 * DAY }),
+    cd(sb2, 'ما هي الصيغة الطبيعية الثالثة 3NF؟', 'لا اعتماد انتقالي: كل عمود غير مفتاحي يعتمد على المفتاح فقط'),
+    cd(sb2, 'خصائص ACID؟', 'Atomicity, Consistency, Isolation, Durability'),
+  );
+  state.sessions.push(mk({ projectId: null, subjectId: sb1.id, minutes: 50, at: now - 3600e3 * 5 }), mk({ projectId: null, subjectId: sb2.id, minutes: 25, at: now - DAY }), mk({ projectId: null, subjectId: sb1.id, minutes: 25, at: now - 2 * DAY }));
   state.inbox.push(
     mk({ text: 'فكرة: إضافة وضع ليلي للموقع' }),
     mk({ text: 'أسأل المحاسب عن ضريبة العمل الحر' }),
