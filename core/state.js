@@ -2,8 +2,8 @@
 import * as db from './db.js';
 import { DAY } from './domain.js';
 
-const LISTS = ['projects', 'tasks', 'inbox', 'sessions', 'clients', 'invoices', 'habits', 'goals'];
-export const state = { ready: false, prefs: null, projects: [], tasks: [], inbox: [], sessions: [], clients: [], invoices: [], habits: [], goals: [] };
+const LISTS = ['projects', 'tasks', 'inbox', 'sessions', 'clients', 'invoices', 'habits', 'goals', 'notes'];
+export const state = { ready: false, prefs: null, projects: [], tasks: [], inbox: [], sessions: [], clients: [], invoices: [], habits: [], goals: [], notes: [] };
 
 const subs = new Set();
 export const subscribe = (fn) => { subs.add(fn); return () => subs.delete(fn); };
@@ -15,7 +15,7 @@ export const DEFAULT_PREFS = {
   createdAt: 0, lastBackup: 0, backupNagAt: 0, seq: {}, rates: {},
   brownOn: true, brownVol: 0.5,
   views: { tasks: { view: 'board', status: 'all', project: '', priority: '', tag: '', sort: 'due', dir: 1 } },
-  dashboard: { order: ['focus', 'today', 'habits', 'goals', 'upcoming', 'week', 'projects', 'finance', 'stats'], hidden: [] },
+  dashboard: { order: ['focus', 'today', 'habits', 'goals', 'notes', 'upcoming', 'week', 'projects', 'finance', 'stats'], hidden: [] },
   templates: [],
   identity: { studio: '', phone: '', email: '', payLink: '', currency: 'EGP', payments: [], logo: '', signature: '' },
 };
@@ -142,6 +142,12 @@ async function seedDemo() {
   state.habits.push(hab('قراءة 20 دقيقة', '📖', 'violet', 0.7), hab('حركة أو رياضة', '🏃', 'rose', 0.5), hab('مراجعة اليوم قبل النوم', '📝', 'teal', 0.85));
   state.goals.push(mk({ title: 'إطلاق أول مشروع عمل حر', emoji: '🚀', color: 'teal', period: 'quarter', status: 'active', start: now - 30 * DAY, due: now + 60 * DAY,
     krs: [{ id: uid(), type: 'project', text: p1.name, refId: p1.id, target: 100, current: 0, unit: '' }, { id: uid(), type: 'manual', text: 'عملاء جدد', target: 5, current: 2, unit: 'عميل' }, { id: uid(), type: 'habit', text: 'قراءة 20 دقيقة', refId: state.habits[0].id, target: 40, current: 0, unit: '' }] }));
+  const nt = (o) => mk({ body: '', tags: [], pinned: false, emoji: '', projectId: '', ...o });
+  state.notes.push(
+    nt({ title: 'أهلاً في ملاحظاتك', emoji: '👋', pinned: true, tags: ['بداية'], body: '## إزاي تستخدمها\n- اكتب `[[` وهتظهرلك اقتراحات بالملاحظات التانية\n- أي كلمة بعلامة # زي #أفكار بتتحول لوسم\n- القوائم: `- [ ] مهمة` وتقدر تعلّم عليها وانت بتقرا\n\nجرّب تفتح [[قواعد التسعير]] أو [[اجتماع مع شركة النور]].' }),
+    nt({ title: 'قواعد التسعير', emoji: '💰', tags: ['عمل-حر'], body: '> لا تسعّر بالساعة لو تقدر تسعّر بالقيمة.\n\n1. حدد النطاق بوضوح\n2. حط تعديلات مجانية محددة (٢ أو ٣)\n3. دفعة مقدمة ٥٠٪\n\nمرتبطة بـ [[اجتماع مع شركة النور]]. #تسعير' }),
+    nt({ title: 'اجتماع مع شركة النور', emoji: '🤝', tags: ['اجتماعات'], projectId: p1.id, body: '**مع:** مدير التسويق\n\n## القرارات\n- صفحة المنتجات أولاً\n- التسليم خلال أسبوعين، وفق [[قواعد التسعير]]\n\n## المطلوب\n- [x] إرسال عرض السعر\n- [ ] استلام صور المنتجات\n- [ ] تأكيد الدفعة المقدمة' }),
+  );
   state.inbox.push(
     mk({ text: 'فكرة: إضافة وضع ليلي للموقع' }),
     mk({ text: 'أسأل المحاسب عن ضريبة العمل الحر' }),

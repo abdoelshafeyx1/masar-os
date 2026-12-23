@@ -6,10 +6,11 @@ import { greeting, fmtDate, num, progress, stepsLeftText, startOfDay, addDays, i
 import { go } from '../core/router.js';
 import { toggleDay, streak, isDone, scheduled } from '../core/habitops.js';
 import { goalProgress } from '../core/goalops.js';
+import { sortNotes, excerpt } from '../core/noteops.js';
 
 const ALL = {
   focus: 'أين توقفت؟', today: 'أولويات اليوم', week: 'الأسبوع القادم', upcoming: 'متأخر وقريب',
-  habits: 'عادات اليوم', goals: 'الأهداف',
+  habits: 'عادات اليوم', goals: 'الأهداف', notes: 'آخر الملاحظات',
   projects: 'المشاريع', stats: 'إحصاءات', finance: 'الرادار المالي (العمل الحر)',
 };
 const cfg = () => {
@@ -129,7 +130,15 @@ function wGoals() {
   link('الكل', '#/goals'));
 }
 
-const RENDER = { habits: wHabits, goals: wGoals, focus: wFocus, today: wToday, week: wWeek, upcoming: wUpcoming, projects: wProjects, stats: wStats, finance: wFinance };
+function wNotes() {
+  const list = sortNotes(state.notes).slice(0, 4);
+  return widget('آخر الملاحظات', 'file', list.length ? h('div', { class: 'stack-sm' }, list.map((n) => h('a', { class: 'kb-ref', href: '#/notes', onClick: () => import('./notes.js').then((m) => { m.openNote(n.id); }) },
+    h('strong', null, (n.emoji ? n.emoji + ' ' : '') + (n.title || 'بدون عنوان')), h('span', { class: 'muted small', style: { display: 'block' } }, excerpt(n, 70) || '—'))))
+    : emptyState('مفيش ملاحظات', 'اكتب أول ملاحظة.', link('ملاحظة جديدة', '#/notes'), 'file'),
+  link('الكل', '#/notes'));
+}
+
+const RENDER = { notes: wNotes, habits: wHabits, goals: wGoals, focus: wFocus, today: wToday, week: wWeek, upcoming: wUpcoming, projects: wProjects, stats: wStats, finance: wFinance };
 
 /* ---------- تخصيص ---------- */
 function customize() {

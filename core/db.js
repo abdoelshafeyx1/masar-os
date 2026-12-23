@@ -1,7 +1,7 @@
 // IndexedDB wrapper — محلي بالكامل، مع migrations بإصدار schema وتصدير/استيراد JSON
-export const SCHEMA = 2;
+export const SCHEMA = 3;
 export const DB_NAME = 'masar-os';
-export const STORES = ['settings', 'projects', 'tasks', 'inbox', 'sessions', 'clients', 'invoices', 'habits', 'goals'];
+export const STORES = ['settings', 'projects', 'tasks', 'inbox', 'sessions', 'clients', 'invoices', 'habits', 'goals', 'notes'];
 const V1_STORES = ['settings', 'projects', 'tasks', 'inbox', 'sessions', 'clients', 'invoices'];
 const ensure = (db, name) => { if (!db.objectStoreNames.contains(name)) db.createObjectStore(name, { keyPath: 'id' }); };
 
@@ -9,6 +9,7 @@ const ensure = (db, name) => { if (!db.objectStoreNames.contains(name)) db.creat
 const MIGRATIONS = {
   1(db) { V1_STORES.forEach((s) => ensure(db, s)); },
   2(db) { ['habits', 'goals'].forEach((s) => ensure(db, s)); },       // v1.2: العادات والأهداف
+  3(db) { ensure(db, 'notes'); },                                     // v1.3: الملاحظات وقاعدة المعرفة
 };
 
 let dbp = null;

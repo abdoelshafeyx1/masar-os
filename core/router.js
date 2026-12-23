@@ -9,6 +9,7 @@ export const ROUTES = {
   projects: { title: 'المشاريع', icon: 'folder', load: () => import('../modules/projects.js') },
   habits: { title: 'العادات', icon: 'flame', load: () => import('../modules/habits.js') },
   goals: { title: 'الأهداف', icon: 'target', load: () => import('../modules/goals.js') },
+  notes: { title: 'الملاحظات', icon: 'file', load: () => import('../modules/notes.js') },
   inbox: { title: 'صندوق الأفكار', icon: 'inbox', load: () => import('../modules/inbox.js') },
   focus: { title: 'التركيز', icon: 'timer', load: () => import('../modules/focus.js') },
   clients: { title: 'العملاء', icon: 'users', freelance: true, load: () => import('../modules/clients.js') },

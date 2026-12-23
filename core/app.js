@@ -67,6 +67,8 @@ function commands(q) {
     { label: 'مشروع جديد', icon: 'folder', hint: 'إجراء', run: () => import('../modules/projects.js').then((m) => m.newProjectDrawer()) },
     { label: 'عادة جديدة', icon: 'flame', hint: 'إجراء', run: () => import('../modules/habits.js').then((m) => m.habitDrawer()) },
     { label: 'هدف جديد', icon: 'target', hint: 'إجراء', run: () => import('../modules/goals.js').then((m) => m.goalDrawer()) },
+    { label: 'ملاحظة جديدة', icon: 'file', hint: 'إجراء', run: () => import('../modules/notes.js').then((m) => m.newNoteFrom().then(() => {})) },
+    { label: 'يوميات اليوم', icon: 'calendar', hint: 'إجراء', run: () => import('../modules/notes.js').then((m) => m.openDaily()) },
     { label: 'مهمة جديدة (كاملة)', icon: 'columns', hint: 'إجراء', run: () => import('../modules/tasks.js').then((m) => m.taskDrawer()) },
     { label: 'تفريغ فكرة في الصندوق', icon: 'inbox', hint: 'إجراء', run: () => router.go('inbox') },
     { label: 'تبديل الوضع الليلي', icon: 'moon', hint: 'إجراء', run: toggleTheme },
@@ -82,6 +84,7 @@ function commands(q) {
   out.push(...base.filter((c) => !q || c.label.toLowerCase().includes(ql)));
   if (q) {
     const hit = (s) => (s || '').toLowerCase().includes(ql);
+    state.notes.filter((n) => hit(n.title)).slice(0, 4).forEach((n) => out.push({ label: n.title, icon: 'file', hint: 'ملاحظة', run: () => import('../modules/notes.js').then((m) => m.openNote(n.id)) }));
     state.projects.filter((p) => hit(p.name)).slice(0, 4).forEach((p) => out.push({ label: p.name, icon: 'folder', hint: 'مشروع', run: () => router.go('projects') }));
     state.tasks.filter((t) => hit(t.text)).slice(0, 4).forEach((t) => out.push({ label: t.text, icon: 'check', hint: 'مهمة', run: () => router.go('today') }));
     if (state.prefs.freelance) state.clients.filter((c) => hit(c.name)).slice(0, 4).forEach((c) => out.push({ label: c.name, icon: 'users', hint: 'عميل', run: () => router.go('clients') }));
