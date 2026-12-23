@@ -436,3 +436,21 @@ body.no-scroll-print { overflow: visible; }
   .kb-grid { grid-template-columns: 1fr; }
   .kb-side { border-inline-start: 0; padding-inline-start: 0; border-top: 1px solid var(--line); padding-top: 14px; }
 }
+
+/* ===== v1.4: المراجعات ===== */
+.rv-label { min-width: 150px; text-align: center; display: inline-flex; align-items: center; justify-content: center; }
+.rv-bars { display: flex; align-items: flex-end; gap: 8px; height: 120px; padding: 8px 0 0; }
+.rv-bars.dense { gap: 3px; }
+.rv-bar { flex: 1; min-width: 0; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 4px; }
+.rv-bar i { display: block; width: 100%; max-width: 36px; background: var(--primary); border-radius: 6px 6px 2px 2px; min-height: 3px; }
+.rv-bar.future i { background: var(--soft); border: 1px dashed var(--line); }
+.rv-bar span { font-size: 11px; color: var(--muted); height: 14px; }
+.rv-bars.dense .rv-bar i { border-radius: 3px 3px 1px 1px; }
+.rv-goals { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin-top: 14px; padding-top: 12px; border-top: 1px dashed var(--line); font-size: 14px; }
+.rv-goal { display: inline-flex; gap: 4px; }
+.rv-goal b { color: var(--pc); }
+.rv-row { width: 100%; text-align: start; background: transparent; border: 0; border-top: 1px solid var(--line); color: inherit; font: inherit; cursor: pointer; padding: 10px 4px; display: flex; align-items: center; gap: 10px; }
+.rv-row:hover { background: var(--soft); }
+.delta { font-size: 12px; font-weight: 700; margin-inline-start: 8px; }
+.delta.up { color: var(--primary); }
+.delta.down { color: var(--c-rose); }

@@ -69,6 +69,8 @@ function commands(q) {
     { label: 'هدف جديد', icon: 'target', hint: 'إجراء', run: () => import('../modules/goals.js').then((m) => m.goalDrawer()) },
     { label: 'ملاحظة جديدة', icon: 'file', hint: 'إجراء', run: () => import('../modules/notes.js').then((m) => m.newNoteFrom().then(() => {})) },
     { label: 'يوميات اليوم', icon: 'calendar', hint: 'إجراء', run: () => import('../modules/notes.js').then((m) => m.openDaily()) },
+    { label: 'مراجعة الأسبوع', icon: 'repeat', hint: 'إجراء', run: () => import('../modules/reviews.js').then((m) => m.openReview('week', 0)) },
+    { label: 'مراجعة الشهر', icon: 'repeat', hint: 'إجراء', run: () => import('../modules/reviews.js').then((m) => m.openReview('month', 0)) },
     { label: 'مهمة جديدة (كاملة)', icon: 'columns', hint: 'إجراء', run: () => import('../modules/tasks.js').then((m) => m.taskDrawer()) },
     { label: 'تفريغ فكرة في الصندوق', icon: 'inbox', hint: 'إجراء', run: () => router.go('inbox') },
     { label: 'تبديل الوضع الليلي', icon: 'moon', hint: 'إجراء', run: toggleTheme },

@@ -2,8 +2,8 @@
 import * as db from './db.js';
 import { DAY } from './domain.js';
 
-const LISTS = ['projects', 'tasks', 'inbox', 'sessions', 'clients', 'invoices', 'habits', 'goals', 'notes'];
-export const state = { ready: false, prefs: null, projects: [], tasks: [], inbox: [], sessions: [], clients: [], invoices: [], habits: [], goals: [], notes: [] };
+const LISTS = ['projects', 'tasks', 'inbox', 'sessions', 'clients', 'invoices', 'habits', 'goals', 'notes', 'reviews'];
+export const state = { ready: false, prefs: null, projects: [], tasks: [], inbox: [], sessions: [], clients: [], invoices: [], habits: [], goals: [], notes: [], reviews: [] };
 
 const subs = new Set();
 export const subscribe = (fn) => { subs.add(fn); return () => subs.delete(fn); };
@@ -15,7 +15,7 @@ export const DEFAULT_PREFS = {
   createdAt: 0, lastBackup: 0, backupNagAt: 0, seq: {}, rates: {},
   brownOn: true, brownVol: 0.5,
   views: { tasks: { view: 'board', status: 'all', project: '', priority: '', tag: '', sort: 'due', dir: 1 } },
-  dashboard: { order: ['focus', 'today', 'habits', 'goals', 'notes', 'upcoming', 'week', 'projects', 'finance', 'stats'], hidden: [] },
+  dashboard: { order: ['focus', 'today', 'habits', 'goals', 'notes', 'review', 'upcoming', 'week', 'projects', 'finance', 'stats'], hidden: [] },
   templates: [],
   identity: { studio: '', phone: '', email: '', payLink: '', currency: 'EGP', payments: [], logo: '', signature: '' },
 };
@@ -147,6 +147,11 @@ async function seedDemo() {
     nt({ title: 'أهلاً في ملاحظاتك', emoji: '👋', pinned: true, tags: ['بداية'], body: '## إزاي تستخدمها\n- اكتب `[[` وهتظهرلك اقتراحات بالملاحظات التانية\n- أي كلمة بعلامة # زي #أفكار بتتحول لوسم\n- القوائم: `- [ ] مهمة` وتقدر تعلّم عليها وانت بتقرا\n\nجرّب تفتح [[قواعد التسعير]] أو [[اجتماع مع شركة النور]].' }),
     nt({ title: 'قواعد التسعير', emoji: '💰', tags: ['عمل-حر'], body: '> لا تسعّر بالساعة لو تقدر تسعّر بالقيمة.\n\n1. حدد النطاق بوضوح\n2. حط تعديلات مجانية محددة (٢ أو ٣)\n3. دفعة مقدمة ٥٠٪\n\nمرتبطة بـ [[اجتماع مع شركة النور]]. #تسعير' }),
     nt({ title: 'اجتماع مع شركة النور', emoji: '🤝', tags: ['اجتماعات'], projectId: p1.id, body: '**مع:** مدير التسويق\n\n## القرارات\n- صفحة المنتجات أولاً\n- التسليم خلال أسبوعين، وفق [[قواعد التسعير]]\n\n## المطلوب\n- [x] إرسال عرض السعر\n- [ ] استلام صور المنتجات\n- [ ] تأكيد الدفعة المقدمة' }),
+  );
+  const wk = (n) => { const d = new Date(now); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - ((d.getDay() - 6 + 7) % 7) - 7 * n); return d.getTime(); };
+  state.reviews.push(
+    mk({ kind: 'week', start: wk(1), end: wk(1) + 7 * DAY, mood: 4, energy: 3, saved: true, wins: 'خلّصت تصميم الهيدر والقائمة\nاتفقت مع العميل على النطاق', hard: 'رسايل العميل قاطعت تركيزي كتير', lesson: 'أقفل الواتساب وقت التركيز', goals: '', next: 'صفحة المنتجات\nكارت المنتج' }),
+    mk({ kind: 'week', start: wk(2), end: wk(2) + 7 * DAY, mood: 3, energy: 2, saved: true, wins: 'بدأت المشروع الجديد', hard: 'نمت متأخر أغلب الأسبوع', lesson: 'النوم بيحدد جودة اليوم', goals: '', next: 'تصميم الهيدر' }),
   );
   state.inbox.push(
     mk({ text: 'فكرة: إضافة وضع ليلي للموقع' }),

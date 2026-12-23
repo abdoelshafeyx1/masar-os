@@ -7,10 +7,11 @@ import { go } from '../core/router.js';
 import { toggleDay, streak, isDone, scheduled } from '../core/habitops.js';
 import { goalProgress } from '../core/goalops.js';
 import { sortNotes, excerpt } from '../core/noteops.js';
+import { period, periodLabel, findReview, stats as reviewStats, reviewStreak } from '../core/reviewops.js';
 
 const ALL = {
   focus: 'أين توقفت؟', today: 'أولويات اليوم', week: 'الأسبوع القادم', upcoming: 'متأخر وقريب',
-  habits: 'عادات اليوم', goals: 'الأهداف', notes: 'آخر الملاحظات',
+  habits: 'عادات اليوم', goals: 'الأهداف', notes: 'آخر الملاحظات', review: 'مراجعة الأسبوع',
   projects: 'المشاريع', stats: 'إحصاءات', finance: 'الرادار المالي (العمل الحر)',
 };
 const cfg = () => {
@@ -138,7 +139,20 @@ function wNotes() {
   link('الكل', '#/notes'));
 }
 
-const RENDER = { notes: wNotes, habits: wHabits, goals: wGoals, focus: wFocus, today: wToday, week: wWeek, upcoming: wUpcoming, projects: wProjects, stats: wStats, finance: wFinance };
+function wReview() {
+  const p = period('week', 0), rv = findReview(p), st = reviewStats(p), day = new Date().getDay(), late = !rv?.saved && (day === 5 || day === 6);
+  const open = (kind, off) => import('./reviews.js').then((m) => m.openReview(kind, off));
+  const body = h('div', { class: 'stack-sm' },
+    h('p', { class: 'muted small' }, periodLabel(p)),
+    h('div', { class: 'row', style: { gap: '16px' } }, h('div', null, h('div', { class: 'num', style: { fontSize: '1.6rem', fontWeight: 800 } }, num(st.done)), h('div', { class: 'muted small' }, 'مهمة منجزة')),
+      st.habitRate != null ? h('div', null, h('div', { class: 'num', style: { fontSize: '1.6rem', fontWeight: 800 } }, num(Math.round(st.habitRate * 100)) + '٪'), h('div', { class: 'muted small' }, 'التزام العادات')) : null),
+    h('p', { class: late ? '' : 'muted small' }, rv?.saved ? 'اتقفلت مراجعة الأسبوع ✓' : late ? 'آخر الأسبوع. خد ١٠ دقايق وراجع.' : 'المراجعة بتتفتح في أي وقت، وأحسن وقت آخر الأسبوع.'),
+    h('div', { class: 'row' }, h('a', { class: 'btn btn-sm ' + (rv?.saved ? '' : 'btn-primary'), href: '#/reviews', onClick: () => open('week', 0) }, rv?.saved ? 'عرض المراجعة' : 'ابدأ المراجعة'),
+      reviewStreak('week') ? h('span', { class: 'badge' }, `${num(reviewStreak('week'))} متتالية`) : null));
+  return widget('مراجعة الأسبوع', 'repeat', body, link('الكل', '#/reviews'));
+}
+
+const RENDER = { review: wReview, notes: wNotes, habits: wHabits, goals: wGoals, focus: wFocus, today: wToday, week: wWeek, upcoming: wUpcoming, projects: wProjects, stats: wStats, finance: wFinance };
 
 /* ---------- تخصيص ---------- */
 function customize() {
