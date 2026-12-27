@@ -11,7 +11,7 @@ export const emit = () => subs.forEach((f) => { try { f(); } catch (e) { console
 export const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 
 export const DEFAULT_PREFS = {
-  id: 'prefs', theme: 'light', freelance: false, demo: false, name: '',
+  id: 'prefs', theme: 'light', fx: 'full', freelance: false, demo: false, name: '',
   createdAt: 0, lastBackup: 0, backupNagAt: 0, seq: {}, rates: {},
   brownOn: true, brownVol: 0.5,
   views: { tasks: { view: 'board', status: 'all', project: '', priority: '', tag: '', sort: 'due', dir: 1 } },

@@ -1,53 +1,62 @@
-/* مسار OS — design tokens (شبكة 8px، قاعدة 60-30-10: رمال دافئة / تركوازي / تنبيهات) */
+/* مسار OS — design tokens
+   اللون من المشهد نفسه: أزرق ليل الصحراء، وزعفران الفانوس، وفيروزي بارد للموازنة */
+@font-face { font-family: "Alexandria"; font-weight: 100 900; font-display: swap; src: url("../fonts/alexandria-arabic-wght-normal.woff2") format("woff2"); unicode-range: U+0600-06FF, U+0750-077F, U+0870-088E, U+0890-0891, U+0897-08E1, U+08E3-08FF, U+200C-200E, U+2010-2011, U+204F, U+2E41, U+FB50-FDFF, U+FE70-FE74, U+FE76-FEFC; }
+@font-face { font-family: "Alexandria"; font-weight: 100 900; font-display: swap; src: url("../fonts/alexandria-latin-wght-normal.woff2") format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-200B, U+2012-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
 :root {
-  --font: "IBM Plex Sans Arabic", "Cairo", system-ui, -apple-system, "Segoe UI", Tahoma, sans-serif;
+  --font: "IBM Plex Sans Arabic", "Alexandria", system-ui, -apple-system, "Segoe UI", Tahoma, sans-serif;
+  --display: "Alexandria", "IBM Plex Sans Arabic", system-ui, sans-serif;
 
   --s0: 4px; --s1: 8px; --s2: 16px; --s3: 24px; --s4: 32px; --s5: 48px; --s6: 64px;
-  --r1: 10px; --r2: 16px; --r3: 24px; --rf: 999px;
+  --r1: 12px; --r2: 22px; --r3: 30px; --rf: 999px;
 
-  /* نهاري — الرمال الهادئة والتركوازي العميق */
-  --bg: #F5F1EA;
-  --card: #FBF9F5;
-  --line: #E5DCCB;
-  --primary: #0F766E;
-  --accent: #2AA89B;
-  --sand: #E5DCCB;
-  --text: #1F2933;
-  --muted: #5C6770;
-  --warn: #D97706;
-  --danger: #DC2626;
+  --bg: #E8ECF8;
+  --side: #DEE4F5;
+  --card: #FFFFFF;
+  --line: #D2D9EE;
+  --primary: #2A33C4;
+  --accent: #D9780F;
+  --logo-sun: #FFC24D;
+  --sand: #F2D9AE;
+  --text: #12173C;
+  --muted: #525A83;
+  --warn: #B25A00;
+  --danger: #C9264B;
   --on-primary: #FFFFFF;
-  --soft: #E9EFEA;
-  --warn-soft: #FBEBD3;
-  --danger-soft: #FBE3E3;
+  --soft: #E6EAFA;
+  --warn-soft: #FFEBCF;
+  --danger-soft: #FFE1E8;
 
-  --c-teal: #0F766E; --c-amber: #D97706; --c-blue: #2563EB; --c-rose: #E11D48; --c-violet: #7C3AED; --c-slate: #64748B;
-  --shadow: 0 1px 2px rgba(31, 41, 51, .05), 0 6px 20px rgba(31, 41, 51, .06);
-  --shadow-lg: 0 20px 60px rgba(15, 25, 26, .28);
-  --overlay: rgba(31, 41, 51, .42);
-  --focus: 0 0 0 3px rgba(42, 168, 155, .38);
+  --c-teal: #0B8577; --c-amber: #C76A00; --c-blue: #2A66E0; --c-rose: #D62E5C; --c-violet: #7440DB; --c-slate: #5B668F;
+  --shadow: 0 1px 0 rgba(255, 255, 255, .8) inset, 0 10px 30px -18px rgba(28, 36, 110, .45);
+  --shadow-ind: 0 10px 22px -10px rgba(42, 51, 196, .7);
+  --shadow-lg: 0 30px 80px -10px rgba(12, 16, 60, .45);
+  --overlay: rgba(14, 18, 62, .45);
+  --focus: 0 0 0 3px rgba(217, 120, 15, .5);
   color-scheme: light;
 }
 
-/* ليلي — الليل البترولي والرمال */
 :root[data-theme="dark"] {
-  --bg: #0F191A;
-  --card: #162526;
-  --line: #263B3D;
-  --primary: #2DD4BF;
-  --accent: #2DD4BF;
-  --sand: #E6D5B8;
-  --text: #F5EFE6;
-  --muted: #A8B5B2;
-  --warn: #F59E0B;
-  --danger: #F87171;
-  --on-primary: #0F191A;
-  --soft: #1B3436;
-  --warn-soft: #3A2F17;
-  --danger-soft: #3C2224;
-  --c-teal: #2DD4BF; --c-amber: #F59E0B; --c-blue: #60A5FA; --c-rose: #FB7185; --c-violet: #A78BFA; --c-slate: #94A3B8;
-  --shadow: 0 1px 2px rgba(0, 0, 0, .3), 0 6px 20px rgba(0, 0, 0, .25);
-  --overlay: rgba(0, 0, 0, .62);
-  --focus: 0 0 0 3px rgba(45, 212, 191, .35);
+  --bg: #0D1233;
+  --side: #090D29;
+  --card: #171E4B;
+  --line: #2A336D;
+  --primary: #FFBE55;
+  --accent: #58E0CC;
+  --logo-sun: #C2432F;
+  --sand: #F2D9AE;
+  --text: #F2F1FF;
+  --muted: #AAB1DC;
+  --warn: #FFB45C;
+  --danger: #FF8AA3;
+  --on-primary: #1B1338;
+  --soft: #212A62;
+  --warn-soft: #44304A;
+  --danger-soft: #45234F;
+  --c-teal: #4FE0C8; --c-amber: #FFC24D; --c-blue: #7DB0FF; --c-rose: #FF86A3; --c-violet: #BBA1FF; --c-slate: #A3AFD8;
+  --shadow: 0 1px 0 rgba(255, 255, 255, .05) inset, 0 16px 36px -20px rgba(0, 0, 0, .75);
+  --shadow-ind: 0 10px 26px -10px rgba(255, 190, 85, .5);
+  --shadow-lg: 0 30px 80px -10px rgba(0, 0, 0, .75);
+  --overlay: rgba(4, 6, 26, .66);
+  --focus: 0 0 0 3px rgba(88, 224, 204, .5);
   color-scheme: dark;
 }

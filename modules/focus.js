@@ -2,6 +2,8 @@
 import { h, icon, pageHead, field, textarea, select, clear } from '../core/ui.js';
 import { state, save, savePrefs, find } from '../core/state.js';
 import * as audio from '../core/audio.js';
+import { Sky } from '../core/sky.js';
+import { full } from '../core/fx.js';
 import { num, isToday, startOfDay, DAY } from '../core/domain.js';
 
 let ov = null;                 // حالة الجلسة المفتوحة
@@ -40,9 +42,13 @@ export function startFocus({ projectId = null, subjectId = null, minutes = 2, no
     h('div', { class: 'ring-wrap', role: 'timer' }, svg, time),
     hint,
     h('div', { class: 'row', style: { justifyContent: 'center', marginTop: 'var(--s2)' } }, pauseBtn, noiseBtn));
+  // الشروق مربوط بالجلسة: تبدأ قبل الفجر وتنتهي والشمس طالعة
+  const sky = new Sky({ hour: 4.3, crest: 0.8 });
+  sky.setProgress(0.02);
   const el = h('div', { class: 'focus-ov', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'وضع التركيز' },
     h('button', { class: 'btn btn-sm focus-x', type: 'button', onClick: () => finish(false) }, icon('x', 16), 'إنهاء'),
     stage);
+  el.prepend(sky.canvas);
   document.body.append(el);
   document.body.classList.add('no-scroll');
 
@@ -62,6 +68,8 @@ export function startFocus({ projectId = null, subjectId = null, minutes = 2, no
     time.textContent = fmt(s.left);
     fg.setAttribute('stroke-dashoffset', String(C * (1 - s.left / s.total)));
     document.title = `${fmt(s.left)} · تركيز`;
+    const k = 1 - s.left / s.total;
+    sky.hour = 4.3 + k * 1.95; sky.setProgress(0.02 + k * 0.98); if (!full()) sky.draw(0);
   }
   function tick() {
     const now = performance.now();
@@ -105,7 +113,8 @@ export function startFocus({ projectId = null, subjectId = null, minutes = 2, no
     };
     const more = (m) => h('button', { class: 'btn btn-primary', type: 'button', onClick: () => extend(m) }, icon('play', 18), `كمّل ${num(m)} دقيقة`);
     clear(el);
-    el.append(h('div', { class: 'focus-end stack' },
+    if (auto) for (let i = 0; i < 6; i++) sky.meteor(i * 0.25);
+    el.append(sky.canvas, h('div', { class: 'focus-end stack' },
       h('h1', null, auto ? 'خلصت. برافو.' : 'وقفت الجلسة'),
       h('p', { class: 'muted' }, mins > 0 ? `ركّزت ${num(mins)} دقيقة${proj ? ` على «${proj.name}»` : ''}.` : 'مفيش مشكلة. البداية الصغيرة بتفرق.'),
       proj ? h('div', { class: 'stack-sm' }, field('حدّث ملاحظة الاستئناف: آخر ما أنجزته', ld), field('الخطوة القادمة', nx)) : null,
@@ -120,11 +129,12 @@ export function startFocus({ projectId = null, subjectId = null, minutes = 2, no
     clear(el);
     s.total = m * 60000; s.left = s.total; s.last = performance.now(); s.ended = false; s.paused = false;
     hint.textContent = 'كمّل بنفس الهدوء.';
-    el.append(h('button', { class: 'btn btn-sm focus-x', type: 'button', onClick: () => finish(false) }, icon('x', 16), 'إنهاء'), stage);
+    el.append(sky.canvas, h('button', { class: 'btn btn-sm focus-x', type: 'button', onClick: () => finish(false) }, icon('x', 16), 'إنهاء'), stage);
     clear(pauseBtn); pauseBtn.append(icon('pause', 18), 'إيقاف مؤقت');
     if (prefs.brownOn) audio.startNoise(prefs.brownVol);
     setTimeout(paintNoise, 0);
     s.timer = setInterval(tick, 250);
+    sky.kick();
     paint();
   }
 
@@ -136,6 +146,7 @@ export function startFocus({ projectId = null, subjectId = null, minutes = 2, no
     try { s.wake?.release?.(); } catch { /* ignore */ }
     document.title = s.oldTitle;
     document.body.classList.remove('no-scroll');
+    sky.destroy();
     el.remove();
     ov = null;
     import('../core/state.js').then((m) => m.emit());

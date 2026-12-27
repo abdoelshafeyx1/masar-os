@@ -1,9 +1,11 @@
 // اللوحة الرئيسية: ودجتس قابلة للترتيب والإخفاء (مثل لوحات نوشن)
-import { h, icon, pageHead, openDrawer, actionsRow, input, toast, emptyState } from '../core/ui.js';
-import { state, save, savePrefs, activeProject, find } from '../core/state.js';
+import { h, icon, openDrawer, actionsRow, toast, emptyState } from '../core/ui.js';
+import { state, savePrefs, activeProject, find } from '../core/state.js';
 import { setTaskDone, openToday } from '../core/taskops.js';
 import { greeting, fmtDate, num, progress, stepsLeftText, startOfDay, addDays, isToday, relDay, colorOf, money, docTotals, isOverdue, DAY } from '../core/domain.js';
-import { go } from '../core/router.js';
+import { Sky } from '../core/sky.js';
+import { burst } from '../core/fx.js';
+import { quickAdd } from '../core/quick.js';
 import { toggleDay, streak, isDone, scheduled } from '../core/habitops.js';
 import { goalProgress } from '../core/goalops.js';
 import { sortNotes, excerpt } from '../core/noteops.js';
@@ -189,26 +191,35 @@ function customize() {
   });
 }
 
+let hero = null;                             // المشهد ثابت بين الرسمات فلا تنقطع حركته
+function buildHero() {
+  const title = h('h1'), sub = h('p', { class: 'hs-sub' }), lamps = h('div', { class: 'hs-lamps', role: 'group', 'aria-label': 'محطات اليوم' });
+  let tasks = [], pos = [];
+  const place = () => { [...lamps.children].forEach((b, i) => { const q = pos[i]; if (q) { b.style.left = q.x + 'px'; b.style.top = q.y + 'px'; b.style.setProperty('--k', q.k); } }); };
+  const sky = new Sky({ onLayout: (p) => { pos = p; place(); } });
+  const el = h('section', { class: 'hero-sky', 'aria-label': 'مسار اليوم' }, sky.canvas, lamps,
+    h('div', { class: 'hs-top' }, h('div', { class: 'hs-title' }, title, sub),
+      h('button', { class: 'hs-btn', type: 'button', onClick: customize }, icon('sliders', 16), 'تخصيص')),
+    quickAdd());
+  const update = () => {
+    const name = state.prefs.name ? `، ${state.prefs.name}` : '';
+    tasks = [...state.tasks.filter((t) => t.today && t.done && isToday(t.doneAt)).sort((a, b) => a.doneAt - b.doneAt), ...openToday()].slice(0, 7);
+    const done = tasks.filter((t) => t.done).length, n = tasks.length;
+    title.textContent = `${greeting()}${name}`;
+    sub.textContent = !n ? 'مسارك فاضي. ضيف أول محطة لليوم.' : done === n ? 'كل فوانيس اليوم منوّرة. وصلت.' : done ? `نوّرت ${num(done)} من ${num(n)}. المحطة الجاية: ${tasks[done].text}` : `${num(n)} محطات في مسار اليوم. ابدأ بـ: ${tasks[0].text}`;
+    while (lamps.firstChild) lamps.removeChild(lamps.firstChild);
+    tasks.forEach((t) => lamps.appendChild(h('button', { type: 'button', class: 'hs-lamp', 'aria-pressed': String(!!t.done), 'aria-label': `${t.text}: ${t.done ? 'تمت' : 'لسه'}`, onClick: (e) => { if (!t.done) burst(e.clientX || innerWidth / 2, e.clientY || 200, 34, 1.2); setTaskDone(t, !t.done); } }, h('span', null, t.text))));
+    sky.setStations(tasks); place();
+  };
+  return { el, sky, update };
+}
+export function destroy(leaving = true) { if (leaving) { hero?.sky.destroy(); hero = null; } }
+
 /* ---------- الصفحة ---------- */
 export function render(view) {
-  const name = state.prefs.name ? `، ${state.prefs.name}` : '';
-  const quick = input({ placeholder: 'أضف مهمة سريعة لليوم… ثم Enter', maxlength: 160, 'aria-label': 'إضافة سريعة' });
-  quick.addEventListener('keydown', async (e) => {
-    if (e.key !== 'Enter') return;
-    e.preventDefault();
-    const text = quick.value.trim();
-    if (!text) return;
-    quick.value = '';
-    const room = openToday().length < 5;
-    await save('tasks', { text, status: 'todo', done: false, priority: 'med', tags: [], due: startOfDay(), today: room });
-    if (!room) toast('اتضافت للمهام بتاريخ اليوم. أولويات اليوم ممتلئة.');
-  });
-
-  view.appendChild(h('section', { class: 'hero' },
-    h('div', { class: 'row between', style: { alignItems: 'flex-start' } },
-      h('div', null, h('h1', null, `${greeting()}${name}`), h('p', { class: 'muted' }, fmtDate(Date.now()))),
-      h('button', { class: 'btn btn-sm btn-ghost', type: 'button', onClick: customize }, icon('sliders', 16), 'تخصيص')),
-    h('div', { class: 'sp-top' }, quick)));
+  hero ??= buildHero();
+  view.appendChild(hero.el);
+  hero.update(); hero.sky.resize(); hero.sky.kick();
 
   const c = cfg();
   const grid = h('div', { class: 'dash-grid' });

@@ -128,7 +128,7 @@ function reviewView() {
     h('div', { class: 'row between' }, h('span', { class: 'muted small' }, `${num(Math.min(r.i + 1, r.q.length))} / ${num(r.q.length)}`), h('span', null, s ? `${s.emoji || '📚'} ${s.name}` : ''),
       h('button', { class: 'btn btn-sm btn-ghost', type: 'button', onClick: () => { ui.review = null; emit(); } }, icon('x', 16), 'إنهاء')),
     h('div', { class: 'progress', style: { '--pc': s ? colorOf(s) : 'var(--accent)' } }, h('i', { style: { width: Math.round((r.i / r.q.length) * 100) + '%' } })),
-    h('div', { class: 'fcard', dir: 'auto', 'aria-live': 'polite' },
+    h('div', { class: 'fcard' + (r.shown ? ' shown' : ''), dir: 'auto', 'aria-live': 'polite' },
       h('div', { class: 'fcard-q' }, c.front),
       r.shown ? h('div', { class: 'fcard-a' }, c.back) : null),
     r.shown

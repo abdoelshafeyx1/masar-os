@@ -3,6 +3,7 @@ import { h, icon, pageHead, toast, openDrawer, actionsRow, field, input, textare
 import { state, savePrefs, clearDemo, resetAll, exportBackup, importBackup, markBackup } from '../core/state.js';
 import { CURRENCIES, fmtDate } from '../core/domain.js';
 import { isPersistent } from '../core/db.js';
+import { themeSwap } from '../core/fx.js';
 import { deleteTemplate } from '../core/templates.js';
 
 export async function backupNow() {
@@ -87,10 +88,14 @@ export function render(view) {
   const fl = h('input', { type: 'checkbox', checked: !!p.freelance });
   fl.addEventListener('change', () => { savePrefs({ freelance: fl.checked }); toast(fl.checked ? 'اتفعّل وضع العمل الحر: العملاء والمالية ظهروا في القائمة' : 'اتقفل وضع العمل الحر. بياناتك محفوظة'); });
 
+  const fx = h('input', { type: 'checkbox', checked: p.fx !== 'calm' });
+  fx.addEventListener('change', () => savePrefs({ fx: fx.checked ? 'full' : 'calm' }));
+
   stack.appendChild(h('section', { class: 'card stack' },
     h('h2', null, 'عام'),
     field('اسمك', name),
-    h('div', { class: 'row' }, ['light', 'dark'].map((t) => h('button', { class: 'chip', type: 'button', 'aria-pressed': String(p.theme === t), onClick: () => savePrefs({ theme: t }) }, t === 'dark' ? 'ليلي' : 'نهاري'))),
+    h('div', { class: 'row' }, ['light', 'dark'].map((t) => h('button', { class: 'chip', type: 'button', 'aria-pressed': String(p.theme === t), onClick: () => themeSwap(() => { document.documentElement.dataset.theme = t; savePrefs({ theme: t }); }) }, t === 'dark' ? 'ليلي' : 'نهاري'))),
+    h('label', { class: 'check-line' }, fx, h('span', null, h('strong', null, 'الحركة والمؤثرات'), h('span', { class: 'muted small' }, ' (اقفلها لو بتشتتك أو لو الجهاز بطيء)'))),
     h('label', { class: 'check-line' }, fl, h('span', null, h('strong', null, 'وضع العمل الحر'), h('span', { class: 'muted small' }, ' — عملاء، تسعير، فواتير، عقود، ورادار مالي')))));
 
   if (p.freelance) stack.appendChild(identityCard());

@@ -7,6 +7,7 @@
 ```
 blogger-shell.xml   غلاف بلوجر (الرئيسية = التطبيق، المقال = SEO + شريط «افتح التطبيق»)
 index.html          معاينة محلية بنفس منطق الغلاف  (أضف ?page=item لمحاكاة صفحة مقال)
+fonts/              Alexandria (رخصة OFL)
 styles/             tokens.css · layout.css · components.css
 core/               db · state · router · ui · audio · domain · qr · portal · app
 modules/            today · projects · inbox · focus · clients · finance · settings
@@ -26,7 +27,7 @@ python3 -m http.server 8080      # ثم افتح http://localhost:8080
    ```
 3. افتح `blogger-shell.xml` وعدّل `MASAR_CONFIG` في الأعلى:
    ```js
-   repo: 'abdoelshafeyx1/masar-os',   version: 'v1.5.0'
+   repo: 'abdoelshafeyx1/masar-os',   version: 'v2.0.0'
    ```
 4. بلوجر ← القالب ← **تعديل HTML** ← امسح المحتوى والصق الملف كاملاً ← حفظ.
 5. أنشئ بعض المقالات: ستظهر في صفحات المقال بالشريط الأخضر، وصفحتك الرئيسية تعرض التطبيق.
@@ -46,3 +47,6 @@ git tag v1.0.1 && git push origin main --tags
 - **رابط متابعة العميل**: الملخص مضغوط (`CompressionStream`) داخل الـ hash فلا يُرسل لأي سيرفر، بحد أقصى ~2000 حرف. بدون كلمة سر يقدر أي شخص معه الرابط رؤية الملخص؛ مع كلمة سر يُشفَّر بـ AES-GCM. الشعار لا يُضمَّن في الرابط (يظهر حرف أول من اسم الاستوديو).
 - **ترقية قاعدة البيانات**: زوّد `SCHEMA` في `core/db.js` وأضف دالة بنفس الرقم في `MIGRATIONS`.
 - نص العقد نموذج استرشادي وليس استشارة قانونية.
+
+## التحديث من v2.0.0 فصاعداً
+القالب فيه `autoUpdate: true`: يسأل jsDelivr عن آخر Release ويحمّله لوحده، فمفيش داعي لتعديل القالب مع كل إصدار. `version` هو الاحتياطي لو تعذّر الاتصال. للتثبيت على إصدار معيّن اجعلها `false`.

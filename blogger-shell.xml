@@ -12,7 +12,7 @@
 <html b:version='2' class='v2' expr:dir='data:blog.languageDirection' lang='ar' xmlns='http://www.w3.org/1999/xhtml' xmlns:b='http://www.google.com/2005/gml/b' xmlns:data='http://www.google.com/2005/gml/data' xmlns:expr='http://www.google.com/2005/gml/expr'>
 <head>
   <meta content='width=device-width, initial-scale=1, viewport-fit=cover' name='viewport'/>
-  <meta content='#F5F1EA' name='theme-color'/>
+  <meta content='#E9EDF8' name='theme-color'/>
   <title><data:blog.pageTitle/></title>
   <b:include data='blog' name='all-head-content'/>
 
@@ -21,7 +21,8 @@
   //<![CDATA[
   var MASAR_CONFIG = {
     repo: 'abdoelshafeyx1/masar-os',  // ← اسم المستخدم/اسم الريبو على GitHub
-    version: 'v1.5.0'      // ← tag الإصدار (لا تستخدم main أبداً: الـ CDN يخزّن الملفات طويلاً)
+    version: 'v2.0.0',     // ← إصدار احتياطي مضمون لو تعذّر معرفة الأحدث
+    autoUpdate: true       // ← ياخد آخر Release لوحده، من غير تعديل القالب تاني
   };
   // يمنع وميض الثيم قبل تحميل التطبيق
   try { var t = localStorage.getItem('masar-theme'); if (t) document.documentElement.setAttribute('data-theme', t); else if (matchMedia('(prefers-color-scheme: dark)').matches) document.documentElement.setAttribute('data-theme', 'dark'); } catch (e) {}
@@ -34,17 +35,21 @@
 
   <b:skin><![CDATA[
   /* أنماط الغلاف فقط. أنماط التطبيق تُحمَّل من styles/*.css */
-  body { margin: 0; background: #F5F1EA; color: #1F2933; font-family: "IBM Plex Sans Arabic", system-ui, sans-serif; }
-  :root[data-theme="dark"] body { background: #0F191A; color: #F5EFE6; }
+  body { margin: 0; background: #E9EDF8; color: #12173C; font-family: "IBM Plex Sans Arabic", system-ui, sans-serif; }
+  :root[data-theme="dark"] body { background: #0D1233; color: #F2F1FF; }
   #navbar-iframe, .navbar { display: none !important; }
-  .masar-loading { display: grid; place-items: center; min-height: 100vh; color: #5C6770; }
+  .masar-loading { display: grid; place-items: center; min-height: 100vh; }
+  .masar-loading svg { width: 84px; height: 84px; }
+  .masar-loading path { fill: none; stroke: #FFC24D; stroke-width: 3; stroke-linecap: round; stroke-dasharray: 60; animation: mload 1.3s ease-in-out infinite alternate; }
+  .masar-loading circle { fill: #FFC24D; }
+  @keyframes mload { from { stroke-dashoffset: 60; } to { stroke-dashoffset: 0; } }
 
   /* الصفحة الرئيسية: التطبيق وحده. المقالات تبقى في الـ DOM لمحركات البحث */
   body.masar-index .masar-article { display: none; }
   .masar-article { max-width: 760px; margin: 0 auto; padding: 32px 16px 96px; line-height: 1.9; }
   .masar-article img { max-width: 100%; height: auto; }
-  .masar-article a { color: #0F766E; }
-  .masar-open-bar { position: fixed; inset-inline: 0; bottom: 0; z-index: 20; padding: 14px; text-align: center; background: #0F766E; color: #fff; font-weight: 700; text-decoration: none; }
+  .masar-article a { color: #2A33C4; }
+  .masar-open-bar { position: fixed; inset-inline: 0; bottom: 0; z-index: 20; padding: 14px; text-align: center; background: #2A33C4; color: #fff; font-weight: 700; text-decoration: none; }
   body.masar-index .masar-open-bar { display: none; }
   ]]></b:skin>
 </head>
@@ -53,7 +58,7 @@
 
   <!-- الصفحة الرئيسية: حاوية التطبيق -->
   <b:if cond='data:blog.pageType == &quot;index&quot;'>
-    <div id='masar-root'><div class='masar-loading'>جارٍ التحميل…</div></div>
+    <div id='masar-root'><div class='masar-loading' role='status' aria-label='جارٍ التحميل'><svg viewBox='0 0 40 40' aria-hidden='true'><circle cx='13' cy='13' r='4.5'/><path d='M31 36C31 28 12 28 14 22.5 15.5 18.5 24 20 25 15.5'/></svg></div></div>
     <noscript><style>body.masar-index .masar-article { display: block !important; }</style></noscript>
   </b:if>
 
@@ -74,11 +79,30 @@
   //<![CDATA[
   (function () {
     if (!document.getElementById('masar-root')) return;
-    var base = 'https://cdn.jsdelivr.net/gh/' + MASAR_CONFIG.repo + '@' + MASAR_CONFIG.version + '/';
-    ['tokens', 'layout', 'components'].forEach(function (n) {
-      var l = document.createElement('link'); l.rel = 'stylesheet'; l.href = base + 'styles/' + n + '.css'; document.head.appendChild(l);
-    });
-    var s = document.createElement('script'); s.type = 'module'; s.src = base + 'core/app.js'; document.head.appendChild(s);
+    var api = 'https://data.jsdelivr.com/v1/packages/gh/' + MASAR_CONFIG.repo + '/resolved', KEY = 'masar-version', started = false;
+    function load(v) {
+      if (started) return; started = true;
+      var base = 'https://cdn.jsdelivr.net/gh/' + MASAR_CONFIG.repo + '@' + v + '/';
+      ['tokens', 'layout', 'components'].forEach(function (n) {
+        var l = document.createElement('link'); l.rel = 'stylesheet'; l.href = base + 'styles/' + n + '.css'; document.head.appendChild(l);
+      });
+      var s = document.createElement('script'); s.type = 'module'; s.src = base + 'core/app.js';
+      s.onerror = function () {                       // إصدار غير متاح: ارجع للإصدار المضمون
+        if (v === MASAR_CONFIG.version) return;
+        try { localStorage.removeItem(KEY); } catch (e) {}
+        started = false; load(MASAR_CONFIG.version);
+      };
+      document.head.appendChild(s);
+    }
+    if (!MASAR_CONFIG.autoUpdate) return load(MASAR_CONFIG.version);
+    // يفتح فوراً بآخر إصدار معروف، ويسأل عن الأحدث في الخلفية للزيارة الجاية
+    var saved = null; try { saved = localStorage.getItem(KEY); } catch (e) {}
+    if (saved) load(saved); else setTimeout(function () { load(MASAR_CONFIG.version); }, 2500);
+    fetch(api).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
+      if (!j || !/^\d+\.\d+\.\d+$/.test(j.version || '')) return;
+      try { localStorage.setItem(KEY, j.version); } catch (e) {}
+      load(j.version);
+    }).catch(function () { load(MASAR_CONFIG.version); });
   })();
   //]]>
   </script>
